@@ -79,6 +79,50 @@
   .field .noserial-label { text-transform: none; letter-spacing: 0; margin-bottom: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 6px; cursor: pointer; }
   .door-parts-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
   .field.invalid input { border-color: #ff4d6d; background: #fff2f4; }
+  /* ── סריקת דלת / כרטיס דלת / התקנה ── */
+  .scan-row { display: flex; gap: 8px; align-items: stretch; }
+  .scan-row input { flex: 1; min-width: 0; border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 15px; font-family: inherit; background: var(--gray); direction: ltr; text-align: left; text-transform: uppercase; }
+  .scan-cam, .scan-go { border: none; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .scan-cam { background: var(--navy); }
+  .scan-cam.doc { background: var(--pink); width: 100%; padding: 12px; }
+  .scan-go { background: var(--cyan); }
+  .scan-status { font-size: 13px; color: var(--navy); margin-top: 8px; min-height: 18px; }
+  .scan-status.err { color: #d32f2f; }
+  .door-box { margin-top: 12px; border: 1.5px solid var(--border); border-radius: 10px; padding: 12px; background: #fbfcfe; }
+  .door-box h3 { margin: 0 0 2px; font-size: 16px; color: var(--navy); }
+  .door-box .door-sub { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .door-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
+  .door-facts dt { color: var(--muted); }
+  .door-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .door-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .door-actions button { flex: 1; min-width: 130px; border: none; border-radius: 8px; padding: 11px 10px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .door-actions .primary { background: var(--pink); color: #fff; }
+  .door-actions .secondary { background: var(--gray); color: var(--navy); border: 1.5px solid var(--border); }
+  .hist { margin-top: 14px; }
+  .hist-title { font-size: 12px; font-weight: 700; color: var(--pink); margin-bottom: 6px; }
+  .hist-item { border-right: 3px solid var(--cyan); padding: 6px 10px; margin-bottom: 8px; background: #fff; border-radius: 4px; font-size: 13px; line-height: 1.6; }
+  .hist-item.install { border-right-color: var(--pink); }
+  .hist-head { font-weight: 700; color: var(--navy); }
+  .hist-item a { color: var(--cyan); font-weight: 600; }
+  .serial-wrap { display: flex; gap: 6px; }
+  .serial-wrap input { flex: 1; min-width: 0; }
+  .serial-cam { border: 1.5px solid var(--border); background: #fff; border-radius: 8px; font-size: 18px; padding: 0 10px; cursor: pointer; }
+  .serial-hint { font-size: 12px; margin-top: 4px; color: var(--muted); }
+  .serial-hint.ok { color: #2e7d32; }
+  .install-doc { margin-bottom: 12px; }
+  .inst-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .inst-grid .wide { grid-column: 1 / -1; }
+  .inst-grid .field input, .inst-grid .field textarea, .inst-grid .field select { font-size: 15px; }
+  .inst-grid .field select { border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: inherit; background: var(--gray); }
+  .req::after { content: " *"; color: var(--pink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { display: flex; align-items: center; gap: 4px; border: 1.5px solid var(--border); border-radius: 18px; padding: 6px 10px; font-size: 13px; cursor: pointer; text-transform: none; letter-spacing: 0; margin: 0; color: var(--text); background: #fff; }
+  .chips input { width: auto !important; margin: 0; }
+  .install-more { margin-top: 12px; }
+  .install-more summary { cursor: pointer; font-size: 13px; color: var(--navy); font-weight: 600; }
+  .install-more .inst-grid { margin-top: 10px; }
+  .install-btns { padding: 0; margin-top: 14px; }
+  @media (max-width: 380px) { .inst-grid { grid-template-columns: 1fr; } }
 
   /* Sig */
   .sig-area { position: relative; border: 2px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--white); touch-action: none; }
@@ -188,6 +232,35 @@
 <div id="techStrip" class="tech-strip" style="display:none;">
   <span>👷</span>
   <span>טכנאי: <strong id="techStripName"></strong></span>
+</div>
+
+<!-- סריקת דלת: לייבל / הקלדה → כרטיס דלת או רישום חדש -->
+<div class="card" id="scanCard">
+  <div class="card-title">סרוק דלת</div>
+  <div class="scan-row">
+    <button type="button" class="scan-cam" onclick="scanLabelInto('scanSerial', lookupDoor)">📷 צלם לייבל</button>
+    <input type="text" id="scanSerial" placeholder="או הקלד מספר סידורי" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupDoor();}">
+    <button type="button" class="scan-go" onclick="lookupDoor()">חפש</button>
+  </div>
+  <div class="scan-status" id="scanStatus"></div>
+  <div id="doorResult"></div>
+</div>
+
+<!-- התקנה חדשה / רישום דלת קיימת -->
+<div class="card" id="installCard" style="display:none;">
+  <div class="card-title" id="installTitle">התקנה חדשה</div>
+  <div class="install-doc" id="installDocBox">
+    <button type="button" class="scan-cam doc" onclick="document.getElementById('installDocInput').click()">📄 סרוק מסמך יצרן</button>
+    <input type="file" id="installDocInput" accept="image/*,application/pdf" hidden onchange="scanInstallDoc(this.files[0])">
+    <div class="scan-status" id="installDocStatus">צילום או PDF של מסמך ההזמנה/השרטוט. השדות יתמלאו לבד.</div>
+  </div>
+  <div id="installFields"></div>
+  <details class="install-more"><summary>פרטים טכניים נוספים</summary><div id="installMore"></div></details>
+  <div class="btn-row install-btns">
+    <button class="btn btn-secondary" type="button" onclick="closeInstall()">ביטול</button>
+    <button class="btn btn-primary" type="button" id="installSaveBtn" onclick="saveInstall()">💾 שמור דלת</button>
+  </div>
+  <div class="scan-status" id="installStatus"></div>
 </div>
 
 <div class="card">
@@ -777,7 +850,11 @@ function addDoor() {
     </div>
     <div class="field">
       <label>מספר סידורי</label>
-      <input type="text" class="door-serial" placeholder="D 442515405 / LP-5627" autocomplete="off" autocapitalize="characters" oninput="this.closest('.field').classList.remove('invalid')">
+      <div class="serial-wrap">
+        <input type="text" class="door-serial" placeholder="D 442515405 / LP-5627" autocomplete="off" autocapitalize="characters" oninput="this.closest('.field').classList.remove('invalid')" onchange="checkDoorSerial(this)">
+        <button type="button" class="serial-cam" title="צלם לייבל" onclick="scanLabelInto(this.previousElementSibling, inp => checkDoorSerial(inp))">📷</button>
+      </div>
+      <div class="serial-hint"></div>
       <label class="noserial-label"><input type="checkbox" class="door-noserial" onchange="toggleNoSerial(this)"> אין מספר סידורי (יינתן מספר זמני)</label>
     </div>
     <div class="field"><label>מיקום באתר</label><input type="text" class="door-location" placeholder="למשל: כניסה לחדר קירור 3"></div>
@@ -876,6 +953,343 @@ function validateDoors() {
 
 function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+// ==========================================
+// סריקה (OCR בשרת), כרטיס דלת, התקנה / רישום
+// ==========================================
+function serialKeyC(s) { return String(s || '').toUpperCase().replace(/[\s\-_.\/]/g, ''); }
+function setMsg(el, t, kind) { if (!el) return; el.textContent = t; el.classList.toggle('err', kind === 'err'); el.classList.toggle('ok', kind === 'ok'); }
+function todayLocal() { return new Date().toLocaleDateString('sv'); }
+function safeUrl(u) { return /^https:\/\//.test(String(u || '')) ? String(u) : ''; }
+
+function pickFile(accept, capture) {
+  return new Promise(resolve => {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = accept; i.style.display = 'none';
+    if (capture) i.setAttribute('capture', 'environment');
+    i.onchange = () => { resolve(i.files[0] || null); i.remove(); };
+    document.body.appendChild(i); i.click();
+  });
+}
+
+// מקטין תמונה ל-2000px לכל היותר (מספיק ל-OCR, קטן להעלאה)
+function shrinkImage(file, max) {
+  max = max || 2000;
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? resolve(b) : reject(new Error('המרת התמונה נכשלה')), 'image/jpeg', 0.9);
+    };
+    img.onerror = () => reject(new Error('לא הצלחתי לפתוח את התמונה'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function ocrFile(file, kind) {
+  let blob = file, mime = file.type || 'application/octet-stream';
+  if (mime.startsWith('image/')) { blob = await shrinkImage(file); mime = 'image/jpeg'; }
+  const b64 = await blobToBase64(blob);
+  const r = await sheetsPost({ action: 'ocr', kind, mimeType: mime, filename: file.name || 'scan', fileBase64: b64 });
+  if (!r) throw new Error('אין חיבור לשרת');
+  if (r.error) throw new Error(r.error);
+  return { parsed: r.parsed || {}, text: r.text || '', b64, mime, name: file.name || (kind === 'doc' ? 'מסמך.jpg' : 'לייבל.jpg') };
+}
+
+let lastLabelParsed = null;
+async function scanLabelInto(target, after) {
+  const inp = typeof target === 'string' ? document.getElementById(target) : target;
+  const st = inp.id === 'scanSerial' ? document.getElementById('scanStatus') : inp.closest('.field').querySelector('.serial-hint');
+  const file = await pickFile('image/*', true);
+  if (!file) return;
+  setMsg(st, 'מזהה לייבל... (כמה שניות)');
+  try {
+    const r = await ocrFile(file, 'label');
+    if (!r.parsed.serial) { setMsg(st, '⚠ לא זוהה מספר סידורי. צלם שוב מקרוב או הקלד ידנית.', 'err'); return; }
+    inp.value = r.parsed.serial;
+    lastLabelParsed = r.parsed;
+    inp.closest('.field') && inp.closest('.field').classList.remove('invalid');
+    setMsg(st, '✓ זוהה ' + r.parsed.serial + ' — ודא שהמספר נכון', 'ok');
+    if (after) after(inp);
+  } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
+}
+
+// ── חיפוש דלת ──
+const doorCache = {};
+async function fetchDoor(serial) {
+  const r = await sheetsPost({ action: 'getDoor', serial });
+  if (!r) throw new Error('אין חיבור לשרת');
+  if (r.error) throw new Error(r.error);
+  doorCache[serialKeyC(serial)] = r;
+  return r;
+}
+
+async function lookupDoor() {
+  const serial = normSerial(document.getElementById('scanSerial').value);
+  const st = document.getElementById('scanStatus'), box = document.getElementById('doorResult');
+  if (!serial) { setMsg(st, 'צלם לייבל או הקלד מספר סידורי', 'err'); return; }
+  document.getElementById('scanSerial').value = serial;
+  const keepMsg = st.classList.contains('ok');
+  if (!keepMsg) setMsg(st, 'מחפש...');
+  box.innerHTML = '';
+  try {
+    const r = await fetchDoor(serial);
+    if (!keepMsg) setMsg(st, '');
+    if (r.found) renderDoor(r.door, r.history); else renderNotFound(serial, r.history);
+  } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
+}
+
+function factsHtml(door) {
+  const dims = door.openingWidth && door.openingHeight ? door.openingWidth + ' × ' + door.openingHeight + ' מ"מ' : '';
+  const rows = [
+    ['מספר סידורי', door.serial], ['לקוח', door.customer], ['מיקום', door.location], ['כתובת', door.siteAddress],
+    ['פתח (ר×ג)', dims], ['בקר', door.controller], ['מתח', door.power], ['צד מנוע', door.motorSide],
+    ['אמצעי פתיחה', door.openingDevices], ['בטיחות', door.safety], ['הותקנה', [door.installDate, door.installer].filter(Boolean).join(' · ')]
+  ].filter(r => r[1]);
+  return '<dl class="door-facts">' + rows.map(r => `<dt>${escHtml(r[0])}</dt><dd>${escHtml(r[1])}</dd>`).join('') + '</dl>';
+}
+
+function historyHtml(door, history) {
+  const items = [];
+  (history || []).forEach(h => {
+    const parts = (h.parts || []).map(p => (p.qty ? p.qty + '× ' : '') + p.desc).join(', ');
+    const link = safeUrl(h.pdfUrl) ? ` · <a href="${escHtml(safeUrl(h.pdfUrl))}" target="_blank" rel="noopener">PDF</a>` : '';
+    items.push(`<div class="hist-item"><div class="hist-head">${escHtml(h.date)} · דוח ${escHtml(h.docNum)} · ${escHtml(h.status || '')}${link}</div>` +
+      (h.fault ? `<div>תקלה: ${escHtml(h.fault)}</div>` : '') + (h.work ? `<div>בוצע: ${escHtml(h.work)}</div>` : '') +
+      (parts ? `<div>חלקים: ${escHtml(parts)}</div>` : '') + (h.tech ? `<div style="color:var(--muted)">${escHtml(h.tech)}</div>` : '') + `</div>`);
+  });
+  if (door && (door.installDate || door.docUrl)) {
+    const link = safeUrl(door.docUrl) ? ` · <a href="${escHtml(safeUrl(door.docUrl))}" target="_blank" rel="noopener">מסמך יצרן</a>` : '';
+    items.push(`<div class="hist-item install"><div class="hist-head">${escHtml(door.installDate || '')} · ${escHtml(door.registration || 'התקנה')}${link}</div>` +
+      (door.installer ? `<div>${escHtml(door.installer)}</div>` : '') + `</div>`);
+  }
+  return `<div class="hist"><div class="hist-title">היסטוריה (${(history || []).length} ביקורי שירות)</div>` +
+    (items.length ? items.join('') : '<div class="serial-hint">אין עדיין היסטוריה לדלת הזו.</div>') + '</div>';
+}
+
+function renderDoor(door, history) {
+  currentDoorForReport = door;
+  const box = document.getElementById('doorResult');
+  box.innerHTML = `<div class="door-box">
+    <h3>${escHtml([door.manufacturer, door.model].filter(Boolean).join(' ') || 'דלת ' + door.serial)}</h3>
+    <div class="door-sub">${escHtml([door.customer, door.location].filter(Boolean).join(' · '))}</div>
+    ${factsHtml(door)}
+    <div class="door-actions">
+      <button type="button" class="primary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות לדלת זו</button>
+      <button type="button" class="secondary" onclick="openInstall('edit', currentDoorForReport)">✏️ עדכן פרטים</button>
+    </div>
+    ${historyHtml(door, history)}
+  </div>`;
+}
+
+function renderNotFound(serial, history) {
+  currentDoorForReport = { serial };
+  const prev = (history || []).length;
+  document.getElementById('doorResult').innerHTML = `<div class="door-box">
+    <h3>הדלת ${escHtml(serial)} לא רשומה במאגר</h3>
+    <div class="door-sub">${prev ? 'נמצאו ' + prev + ' דוחות שירות קודמים עם המספר הזה.' : 'מה עושים איתה?'}</div>
+    <div class="door-actions">
+      <button type="button" class="primary" onclick="openInstall('install', {serial: currentDoorForReport.serial})">🔧 התקנה חדשה</button>
+      <button type="button" class="secondary" onclick="openInstall('existing', {serial: currentDoorForReport.serial})">📋 רישום דלת קיימת</button>
+    </div>
+    <div class="door-actions"><button type="button" class="secondary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות בלי רישום</button></div>
+    ${prev ? historyHtml(null, history) : ''}
+  </div>`;
+}
+
+let currentDoorForReport = null;
+
+// ממלא את הדוח מכרטיס הדלת: לקוח (אם ריק) + דלת בדוח עם המספר והמיקום
+function startReportForDoor(door) {
+  if (!door || !door.serial) return;
+  const cn = document.getElementById('clientName');
+  if (door.customer && !cn.value.trim()) {
+    cn.value = door.customer;
+    const c = allClients.find(x => typeof x === 'object' && String(x.name || '').trim().toLowerCase() === door.customer.trim().toLowerCase());
+    if (c) fillClientFields(c); else if (door.siteAddress) document.getElementById('clientAddress').value = door.siteAddress;
+  }
+  const cards = [...document.querySelectorAll('#doorsContainer .door-card')];
+  let card = cards.find(c => serialKeyC(c.querySelector('.door-serial').value) === serialKeyC(door.serial));
+  if (!card) {
+    card = cards.find(c => !c.querySelector('.door-serial').value.trim() && !c.querySelector('.door-noserial').checked);
+    if (!card) { addDoor(); const all = document.querySelectorAll('#doorsContainer .door-card'); card = all[all.length - 1]; }
+    card.querySelector('.door-serial').value = door.serial;
+    if (door.location && !card.querySelector('.door-location').value) card.querySelector('.door-location').value = door.location;
+  }
+  showSerialHint(card.querySelector('.door-serial'), door.customer ? { found: true, door } : { found: false });
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// בדוח: אחרי הקלדה/צילום של מספר סידורי — בודק במאגר ומציג רמז
+async function checkDoorSerial(inp) {
+  const serial = normSerial(inp.value);
+  const hint = inp.closest('.field').querySelector('.serial-hint');
+  if (!serial) { setMsg(hint, ''); return; }
+  inp.value = serial;
+  try {
+    const r = doorCache[serialKeyC(serial)] || await fetchDoor(serial);
+    showSerialHint(inp, r);
+    const card = inp.closest('.door-card');
+    if (r.found && r.door.location && !card.querySelector('.door-location').value) card.querySelector('.door-location').value = r.door.location;
+    const cn = document.getElementById('clientName');
+    if (r.found && r.door.customer && !cn.value.trim()) startReportForDoor(r.door);
+  } catch (e) { setMsg(hint, ''); }
+}
+
+function showSerialHint(inp, r) {
+  const hint = inp.closest('.field').querySelector('.serial-hint');
+  if (r && r.found) {
+    const d = r.door, cn = document.getElementById('clientName').value.trim();
+    const other = cn && d.customer && cn.toLowerCase() !== d.customer.trim().toLowerCase();
+    setMsg(hint, (other ? '⚠ רשומה ללקוח אחר: ' : '✓ רשומה: ') + [d.customer, d.location].filter(Boolean).join(' · '), other ? 'err' : 'ok');
+  } else {
+    setMsg(hint, 'דלת לא רשומה במאגר. אפשר לרשום אותה מ"סרוק דלת" למעלה.');
+  }
+}
+
+// ── טופס התקנה / רישום / עדכון ──
+const OPENING_DEVICES = ['לולאת השראה', 'רדאר', 'לחצן', 'משיכה', 'שלט', 'אחר'];
+const INSTALL_MAIN = [
+  ['serial', 'מספר סידורי', 'all'], ['manufacturer', 'יצרן', 'install', 'select'], ['model', 'דגם', 'install'],
+  ['customer', 'לקוח', 'reg', 'client'], ['siteAddress', 'כתובת האתר'], ['location', 'מיקום באתר', 'reg', 'wide'],
+  ['installDate', 'תאריך התקנה', 'install', 'date'], ['installer', 'מתקין', 'install'],
+  ['openingDevices', 'אמצעי פתיחה שהותקנו', 'install', 'chips'], ['orderNumber', 'מספר הזמנה'], ['project', 'פרויקט במסמך'],
+  ['openingWidth', 'רוחב פתח (מ"מ)'], ['openingHeight', 'גובה פתח (מ"מ)'], ['controller', 'בקר', '', 'wide'],
+  ['notes', 'הערות', '', 'textarea']
+];
+const INSTALL_MORE = [
+  ['year', 'שנת ייצור'], ['contact', 'איש קשר באתר'], ['overallWidth', 'רוחב כולל'], ['overallHeight', 'גובה כולל'],
+  ['power', 'מתח הזנה', '', 'wide'], ['motorSide', 'צד מנוע'], ['motorRelease', 'שחרור מנוע'], ['gear', 'Gear'], ['reducer', 'Reducer'],
+  ['inverter', 'אינוורטר', '', 'wide'], ['encoder', 'אנקודר'], ['windClass', 'עמידות רוח'], ['safety', 'בטיחות', '', 'wide'],
+  ['accessories', 'אביזרים', '', 'wide'], ['frame', 'מסגרת', '', 'wide'], ['curtainType', 'סוג וילון'], ['curtainColor', 'צבע וילון'],
+  ['curtainWeight', 'משקל וילון'], ['windows', 'חלונות'], ['durability', 'מחזורי עבודה'], ['heating', 'חימום / קירור', '', 'wide'],
+  ['preWiring', 'חיווט מוכן מראש', '', 'wide'], ['speeds', 'מהירויות'], ['controllerSettings', 'הגדרות בקר', '', 'textarea']
+];
+let installMode = 'install', installDoc = null;
+
+function fieldHtml(f) {
+  const [key, label, req, type] = f;
+  const required = req === 'all' || (req === 'reg' && installMode !== 'edit') || (req === 'install' && installMode === 'install');
+  const lab = `<label class="${required ? 'req' : ''}">${escHtml(label)}</label>`;
+  const wide = (type === 'wide' || type === 'chips' || type === 'textarea') ? ' wide' : '';
+  let ctl;
+  if (type === 'select') ctl = `<select id="inst_${key}"><option value=""></option><option>BMP</option><option>OCM</option><option>אחר</option></select>`;
+  else if (type === 'date') ctl = `<input type="date" id="inst_${key}">`;
+  else if (type === 'textarea') ctl = `<textarea id="inst_${key}" rows="2"></textarea>`;
+  else if (type === 'chips') ctl = `<div class="chips" id="inst_${key}">` + OPENING_DEVICES.map(o => `<label><input type="checkbox" value="${escHtml(o)}"> ${escHtml(o)}</label>`).join('') + '</div>';
+  else if (type === 'client') ctl = `<input type="text" id="inst_${key}" list="instClientList" autocomplete="off">`;
+  else ctl = `<input type="text" id="inst_${key}" autocomplete="off"${key === 'serial' ? ' style="direction:ltr;text-align:left;text-transform:uppercase"' : ''}>`;
+  return `<div class="field${wide}" data-req="${required ? 1 : ''}" data-key="${key}">${lab}${ctl}</div>`;
+}
+
+function setInst(key, val, onlyIfEmpty) {
+  const el = document.getElementById('inst_' + key);
+  if (!el || val == null || val === '') return false;
+  if (el.classList.contains('chips')) {
+    const vals = String(val).split(/\s*,\s*/);
+    el.querySelectorAll('input').forEach(cb => { cb.checked = vals.includes(cb.value); });
+    return true;
+  }
+  if (onlyIfEmpty && el.value.trim()) return false;
+  if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === val)) el.add(new Option(val, val));
+  el.value = val;
+  return true;
+}
+function getInst(key) {
+  const el = document.getElementById('inst_' + key);
+  if (!el) return '';
+  if (el.classList.contains('chips')) return [...el.querySelectorAll('input:checked')].map(c => c.value).join(', ');
+  return el.value.trim();
+}
+
+function openInstall(mode, door) {
+  installMode = mode; installDoc = null;
+  door = door || {};
+  const titles = { install: 'התקנה חדשה', existing: 'רישום דלת קיימת', edit: 'עדכון פרטי דלת' };
+  document.getElementById('installTitle').textContent = titles[mode] + (door.serial ? ' — ' + door.serial : '');
+  document.getElementById('installFields').innerHTML = `<div class="inst-grid">${INSTALL_MAIN.map(fieldHtml).join('')}</div>` +
+    `<datalist id="instClientList">${getClientNames().map(n => `<option value="${escHtml(n)}">`).join('')}</datalist>`;
+  document.getElementById('installMore').innerHTML = `<div class="inst-grid">${INSTALL_MORE.map(fieldHtml).join('')}</div>`;
+  setMsg(document.getElementById('installDocStatus'), 'צילום או PDF של מסמך ההזמנה/השרטוט. השדות יתמלאו לבד.');
+  setMsg(document.getElementById('installStatus'), '');
+  // ערכים קיימים, ואחריהם מה שזוהה מהלייבל
+  Object.keys(door).forEach(k => setInst(k, door[k]));
+  if (lastLabelParsed && serialKeyC(lastLabelParsed.serial) === serialKeyC(door.serial)) {
+    const L = lastLabelParsed;
+    ['manufacturer', 'model', 'year', 'power', 'gear', 'reducer', 'windClass', 'durability'].forEach(k => setInst(k, L[k], true));
+    setInst('openingWidth', L.width, true); setInst('openingHeight', L.height, true);
+  }
+  if (mode === 'install') {
+    setInst('installDate', todayLocal(), true);
+    setInst('installer', localStorage.getItem('assaor_tech_name') || '', true);
+  }
+  const card = document.getElementById('installCard');
+  if (!card.dataset.bound) {
+    const clear = e => { const f = e.target.closest('.field'); if (f) f.classList.remove('invalid'); };
+    card.addEventListener('input', clear); card.addEventListener('change', clear);
+    card.dataset.bound = '1';
+  }
+  card.style.display = 'block';
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeInstall() {
+  document.getElementById('installCard').style.display = 'none';
+  installDoc = null;
+}
+
+async function scanInstallDoc(file) {
+  document.getElementById('installDocInput').value = '';
+  if (!file) return;
+  const st = document.getElementById('installDocStatus');
+  setMsg(st, 'קורא את המסמך... (עד חצי דקה)');
+  try {
+    const r = await ocrFile(file, 'doc');
+    installDoc = { b64: r.b64, mime: r.mime, name: r.name };
+    let n = 0;
+    Object.keys(r.parsed).forEach(k => { if (setInst(k, r.parsed[k], true)) n++; });
+    // ב-BMP שם הלקוח מופיע מעל השרטוט (שדה הפרויקט)
+    if (!getInst('customer') && r.parsed.project && r.parsed.manufacturer === 'BMP') { setInst('customer', r.parsed.project); n++; }
+    setMsg(st, n ? '✓ מולאו ' + n + ' שדות מהמסמך. בדוק אותם, והמסמך יישמר בתיקיית הלקוח.' : '⚠ לא זוהו שדות. המסמך עדיין יישמר עם הדלת.', n ? 'ok' : 'err');
+  } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
+}
+
+async function saveInstall() {
+  const st = document.getElementById('installStatus');
+  const door = {};
+  INSTALL_MAIN.concat(INSTALL_MORE).forEach(f => { const v = getInst(f[0]); if (v) door[f[0]] = v; });
+  door.serial = normSerial(door.serial || '');
+  // חובה לפי סוג הרישום
+  let missing = [];
+  document.querySelectorAll('#installCard .field').forEach(fd => {
+    const bad = fd.dataset.req && !getInst(fd.dataset.key);
+    fd.classList.toggle('invalid', !!bad);
+    if (bad) missing.push(fd.querySelector('label').textContent);
+  });
+  if (missing.length) { setMsg(st, '⚠ חסר: ' + missing.join(', '), 'err'); return; }
+  if (installMode !== 'edit') door.registration = installMode === 'install' ? 'התקנה' : 'רישום דלת קיימת';
+  const btn = document.getElementById('installSaveBtn');
+  btn.disabled = true; setMsg(st, 'שומר...');
+  try {
+    const payload = { action: 'saveDoor', door: JSON.stringify(door) };
+    if (installDoc) { payload.docBase64 = installDoc.b64; payload.docMimeType = installDoc.mime; payload.docName = installDoc.name; }
+    const r = await sheetsPost(payload);
+    if (!r) throw new Error('אין חיבור לשרת');
+    if (r.error) throw new Error(r.error);
+    delete doorCache[serialKeyC(door.serial)];
+    closeInstall();
+    document.getElementById('scanSerial').value = door.serial;
+    setMsg(document.getElementById('scanStatus'), r.status === 'created' ? '✓ הדלת נרשמה במאגר' : '✓ פרטי הדלת עודכנו', 'ok');
+    if (r.docError) setMsg(document.getElementById('scanStatus'), '✓ הדלת נשמרה, אבל המסמך לא נשמר ב-Drive: ' + r.docError, 'err');
+    await lookupDoor();
+    document.getElementById('scanCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    setMsg(st, '❌ ' + e.message, 'err');
+  } finally { btn.disabled = false; }
 }
 
 // יצירת דלת ראשונה ושורה ראשונה בחיובים הכלליים
