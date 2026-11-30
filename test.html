@@ -108,6 +108,8 @@
   .serial-wrap input { flex: 1; min-width: 0; }
   .serial-cam { border: 1.5px solid var(--border); background: #fff; border-radius: 8px; font-size: 18px; padding: 0 10px; cursor: pointer; }
   .serial-hint { font-size: 12px; margin-top: 4px; color: var(--muted); }
+  .type-toggle { background: none; border: none; color: var(--cyan); font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 4px; text-decoration: underline; font-family: inherit; }
+  .door-head-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .serial-hint.ok { color: #2e7d32; }
   .install-doc { margin-bottom: 12px; }
   .inst-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -254,6 +256,8 @@
     <input type="file" id="installDocInput" accept="image/*,application/pdf" hidden onchange="scanInstallDoc(this.files[0])">
     <div class="scan-status" id="installDocStatus">צילום או PDF של מסמך ההזמנה/השרטוט. השדות יתמלאו לבד.</div>
   </div>
+  <div class="ptype-row"><button type="button" class="type-toggle" id="instTypeToggle" onclick="toggleInstallType()">המוצר אינו דלת</button>
+    <div class="field" id="instTypeField" style="display:none"><label>סוג המוצר</label><input type="text" id="inst_productType" list="productTypeList" placeholder="למשל: רמפת העמסה" autocomplete="off"></div></div>
   <div id="installFields"></div>
   <details class="install-more"><summary>פרטים טכניים נוספים</summary><div id="installMore"></div></details>
   <div class="btn-row install-btns">
@@ -307,6 +311,7 @@
 <div class="card">
   <div class="card-title">דלתות שטופלו</div>
   <div id="doorsContainer"></div>
+  <datalist id="productTypeList"><option value="רמפת העמסה"><option value="מגן משאית (Dock shelter)"><option value="וילון אוויר"><option value="מחסום"><option value="דלת סקציונלית"><option value="אחר"></datalist>
   <button class="add-row-btn" onclick="addDoor()">+ הוסף דלת</button>
 </div>
 
@@ -845,8 +850,8 @@ function addDoor() {
   div.className = 'door-card';
   div.innerHTML = `
     <div class="door-head">
-      <span class="door-title">דלת</span>
-      <button type="button" class="door-del" onclick="removeDoor(this)">✕ הסר דלת</button>
+      <div class="door-head-left"><span class="door-title">דלת</span><button type="button" class="type-toggle" onclick="toggleProductType(this)">המוצר אינו דלת</button></div>
+      <button type="button" class="door-del" onclick="removeDoor(this)">✕ הסר</button>
     </div>
     <div class="field">
       <label>מספר סידורי</label>
@@ -857,9 +862,10 @@ function addDoor() {
       <div class="serial-hint"></div>
       <label class="noserial-label"><input type="checkbox" class="door-noserial" onchange="toggleNoSerial(this)"> אין מספר סידורי (יינתן מספר זמני)</label>
     </div>
+    <div class="field door-type-field" style="display:none"><label>סוג המוצר</label><input type="text" class="door-type" list="productTypeList" placeholder="למשל: רמפת העמסה" autocomplete="off" oninput="renumberDoors()"></div>
     <div class="field"><label>מיקום באתר</label><input type="text" class="door-location" placeholder="למשל: כניסה לחדר קירור 3"></div>
     <div class="field"><label>תיאור התקלה</label><textarea class="door-fault" rows="2" placeholder="מה דווח / מה נמצא..."></textarea></div>
-    <div class="field"><label>עבודה שבוצעה</label><textarea class="door-work" rows="3" placeholder="מה בוצע בדלת..."></textarea></div>
+    <div class="field"><label>עבודה שבוצעה</label><textarea class="door-work" rows="3" placeholder="מה בוצע..."></textarea></div>
     <div class="field"><label>סטטוס</label>
       <select class="door-status">
         <option>תקין</option>
@@ -889,7 +895,8 @@ function removeDoor(btn) {
 
 function renumberDoors() {
   document.querySelectorAll('#doorsContainer .door-card').forEach((c, i) => {
-    c.querySelector('.door-title').textContent = 'דלת ' + (i + 1);
+    const t = (c.querySelector('.door-type') || {}).value;
+    c.querySelector('.door-title').textContent = ((t && t.trim()) || 'דלת') + ' ' + (i + 1);
   });
 }
 
@@ -921,6 +928,7 @@ function readPartRows(tbody) {
 function collectDoors() {
   return Array.from(document.querySelectorAll('#doorsContainer .door-card')).map(c => ({
     serial: normSerial(c.querySelector('.door-serial').value),
+    productType: (c.querySelector('.door-type').value || '').trim(),
     noSerial: c.querySelector('.door-noserial').checked,
     tempSerial: c.dataset.tempSerial || '',
     location: c.querySelector('.door-location').value.trim(),
@@ -1075,7 +1083,7 @@ function renderDoor(door, history) {
   currentDoorForReport = door;
   const box = document.getElementById('doorResult');
   box.innerHTML = `<div class="door-box">
-    <h3>${escHtml([door.manufacturer, door.model].filter(Boolean).join(' ') || 'דלת ' + door.serial)}</h3>
+    <h3>${escHtml([door.productType, door.manufacturer, door.model].filter(Boolean).join(' · ') || 'דלת ' + door.serial)}</h3>
     <div class="door-sub">${escHtml([door.customer, door.location].filter(Boolean).join(' · '))}</div>
     ${factsHtml(door)}
     <div class="door-actions">
@@ -1119,6 +1127,7 @@ function startReportForDoor(door) {
     if (!card) { addDoor(); const all = document.querySelectorAll('#doorsContainer .door-card'); card = all[all.length - 1]; }
     card.querySelector('.door-serial').value = door.serial;
     if (door.location && !card.querySelector('.door-location').value) card.querySelector('.door-location').value = door.location;
+    if (door.productType) setProductType(card, door.productType);
   }
   showSerialHint(card.querySelector('.door-serial'), door.customer ? { found: true, door } : { found: false });
   card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1151,6 +1160,31 @@ function showSerialHint(inp, r) {
   }
 }
 
+
+// ── מוצר שאינו דלת ──
+function setProductType(card, val) {
+  card.querySelector('.door-type-field').style.display = 'block';
+  card.querySelector('.door-type').value = val || '';
+  card.querySelector('.type-toggle').textContent = 'זו דלת';
+  renumberDoors();
+}
+function toggleProductType(btn) {
+  const card = btn.closest('.door-card');
+  const f = card.querySelector('.door-type-field');
+  if (f.style.display === 'none') { setProductType(card, ''); card.querySelector('.door-type').focus(); }
+  else { f.style.display = 'none'; card.querySelector('.door-type').value = ''; btn.textContent = 'המוצר אינו דלת'; renumberDoors(); }
+}
+function showInstallType(on) {
+  document.getElementById('instTypeField').style.display = on ? 'block' : 'none';
+  document.getElementById('instTypeToggle').textContent = on ? 'זו דלת' : 'המוצר אינו דלת';
+  if (!on) document.getElementById('inst_productType').value = '';
+}
+function toggleInstallType() {
+  const on = document.getElementById('instTypeField').style.display === 'none';
+  showInstallType(on);
+  if (on) document.getElementById('inst_productType').focus();
+}
+
 // ── טופס התקנה / רישום / עדכון ──
 const OPENING_DEVICES = ['לולאת השראה', 'רדאר', 'לחצן', 'משיכה', 'שלט', 'אחר'];
 const INSTALL_MAIN = [
@@ -1161,6 +1195,7 @@ const INSTALL_MAIN = [
   ['openingWidth', 'רוחב פתח (מ"מ)'], ['openingHeight', 'גובה פתח (מ"מ)'], ['controller', 'בקר', '', 'wide'],
   ['notes', 'הערות', '', 'textarea']
 ];
+const INSTALL_TYPE = [['productType', 'סוג מוצר']];
 const INSTALL_MORE = [
   ['year', 'שנת ייצור'], ['contact', 'איש קשר באתר'], ['overallWidth', 'רוחב כולל'], ['overallHeight', 'גובה כולל'],
   ['power', 'מתח הזנה', '', 'wide'], ['motorSide', 'צד מנוע'], ['motorRelease', 'שחרור מנוע'], ['gear', 'Gear'], ['reducer', 'Reducer'],
@@ -1217,6 +1252,7 @@ function openInstall(mode, door) {
   setMsg(document.getElementById('installDocStatus'), 'צילום או PDF של מסמך ההזמנה/השרטוט. השדות יתמלאו לבד.');
   setMsg(document.getElementById('installStatus'), '');
   // ערכים קיימים, ואחריהם מה שזוהה מהלייבל
+  showInstallType(!!door.productType);
   Object.keys(door).forEach(k => setInst(k, door[k]));
   if (lastLabelParsed && serialKeyC(lastLabelParsed.serial) === serialKeyC(door.serial)) {
     const L = lastLabelParsed;
@@ -1261,12 +1297,13 @@ async function scanInstallDoc(file) {
 async function saveInstall() {
   const st = document.getElementById('installStatus');
   const door = {};
-  INSTALL_MAIN.concat(INSTALL_MORE).forEach(f => { const v = getInst(f[0]); if (v) door[f[0]] = v; });
+  INSTALL_MAIN.concat(INSTALL_MORE, INSTALL_TYPE).forEach(f => { const v = getInst(f[0]); if (v) door[f[0]] = v; });
   door.serial = normSerial(door.serial || '');
   // חובה לפי סוג הרישום
   let missing = [];
   document.querySelectorAll('#installCard .field').forEach(fd => {
-    const bad = fd.dataset.req && !getInst(fd.dataset.key);
+    const notDoor = !!getInst('productType');
+    const bad = fd.dataset.req && !(notDoor && fd.dataset.key === 'openingDevices') && !getInst(fd.dataset.key);
     fd.classList.toggle('invalid', !!bad);
     if (bad) missing.push(fd.querySelector('label').textContent);
   });
@@ -1484,7 +1521,7 @@ function fillPdfFields() {
   const box = 'border:1px solid #1a237e;border-top:none;padding:8px 10px;font-size:12px;color:#333;line-height:1.7;';
   document.getElementById('pdf-doors').innerHTML = doors.map((d, i) => {
     const serial = d.serial || (d.noSerial ? (d.tempSerial || 'ללא מספר סידורי') : '');
-    const head = `דלת ${i + 1} &nbsp;|&nbsp; מס׳ סידורי: <span style="direction:ltr;unicode-bidi:embed;">${escHtml(serial)}</span>` +
+    const head = `${escHtml(d.productType || 'דלת')} ${i + 1} &nbsp;|&nbsp; מס׳ סידורי: <span style="direction:ltr;unicode-bidi:embed;">${escHtml(serial)}</span>` +
                  (d.location ? ` &nbsp;|&nbsp; ${escHtml(d.location)}` : '') + ` &nbsp;|&nbsp; ${escHtml(d.status)}`;
     const line = (label, val) => val ? `<div><strong>${label}:</strong> <span style="white-space:pre-wrap;">${escHtml(val)}</span></div>` : '';
     const parts = d.parts.length ? `<table class="pdf-table" style="margin:0;"><thead><tr><th style="width:55px;border-radius:0;">כמות</th><th style="border-radius:0;">חלק</th><th style="width:70px;border-radius:0;">מחיר ₪</th></tr></thead><tbody>${partsRowsHtml(d.parts)}</tbody></table>` : '';
@@ -1655,7 +1692,7 @@ async function sendReport() {
     const doorsData = collectDoors().map(d => ({
       serial: d.serial || d.tempSerial,
       isTemp: !d.serial && d.noSerial ? '1' : '0',
-      location: d.location, fault: d.fault, work: d.work, status: d.status, parts: d.parts
+      productType: d.productType, location: d.location, fault: d.fault, work: d.work, status: d.status, parts: d.parts
     }));
     const generalParts = readPartRows(document.getElementById('tableBody'));
 
