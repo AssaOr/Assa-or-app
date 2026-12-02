@@ -197,9 +197,29 @@
   .hist-photos { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
   .hist-photos a { display: block; width: 64px; height: 64px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); background: #eef1f6; }
   .hist-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* ── מסכים: בית / סריקה / התקנה / דוח ── */
+  body[data-view="home"] #scanCard, body[data-view="home"] #installCard, body[data-view="home"] #reportView { display: none !important; }
+  body[data-view="scan"] #homeView, body[data-view="scan"] #installCard, body[data-view="scan"] #reportView { display: none !important; }
+  body[data-view="install"] #homeView, body[data-view="install"] #scanCard, body[data-view="install"] #reportView { display: none !important; }
+  body[data-view="report"] #homeView, body[data-view="report"] #scanCard, body[data-view="report"] #installCard { display: none !important; }
+  body:not([data-view="home"]) #homeView { display: none; }
+  body[data-view="install"] #installCard { display: block !important; }
+  body:not([data-view="report"]) #docNumber { display: none; }
+  body[data-view="home"] #homeBtn { visibility: hidden; }
+  #homeView { padding: 14px 14px 20px; max-width: 680px; margin: 0 auto; }
+  .home-btn { display: flex; align-items: center; gap: 14px; width: 100%; background: var(--white); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 16px; margin: 0 0 12px; box-shadow: var(--shadow); font-family: inherit; text-align: right; cursor: pointer; color: var(--text); }
+  .home-btn:active { transform: scale(.99); }
+  .home-btn .ico { font-size: 30px; width: 52px; height: 52px; border-radius: 12px; background: #eef3fb; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .home-btn .t { font-size: 18px; font-weight: 800; color: var(--navy); display: block; }
+  .home-btn .d { font-size: 13px; color: var(--muted); display: block; margin-top: 2px; }
+  .home-btn .badge { margin-right: auto; background: var(--pink); color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 3px 8px; white-space: nowrap; }
+  .home-btn .badge:empty { display: none; }
+  #homeBtn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
+  .scan-intent { background: #fff7e0; border: 1px solid #f0d58a; color: #6b5200; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
+  .scan-intent:empty { display: none; }
 </style>
 
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-test.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -208,7 +228,7 @@
 <meta name="apple-mobile-web-app-title" content="אסא-אור">
 <meta name="theme-color" content="#1a237e">
 </head>
-<body>
+<body data-view="home">
 <div style="background:#d32f2f;color:#fff;text-align:center;font-weight:700;padding:8px;position:sticky;top:0;z-index:9999;">⚠ גרסת בדיקה — שומרת בחשבון החדש</div>
 
 
@@ -238,9 +258,10 @@
 <div class="app-header">
   <img src="logo.png" alt="אסא-אור" style="height:48px; object-fit:contain;">
   <div class="header-right">
-    <div class="header-title">תעודת משלוח / שרות</div>
+    <div class="header-title" id="headerTitle">שירות והתקנות</div>
     <div class="doc-number" id="docNumber" style="font-size:15px;font-weight:800;color:var(--navy);">מס׳ ___</div>
   </div>
+  <button id="homeBtn" type="button" onclick="goHome()" title="מסך הבית">🏠</button>
   <button onclick="openTechSettings()" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:18px;cursor:pointer;flex-shrink:0;" title="הגדרות טכנאי">👷</button>
 </div>
 
@@ -249,9 +270,17 @@
   <span>טכנאי: <strong id="techStripName"></strong></span>
 </div>
 
+<!-- מסך הבית -->
+<div id="homeView">
+  <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת</span><span class="d">כרטיס הדלת, היסטוריית שירות ותמונות</span></span></button>
+  <button type="button" class="home-btn" onclick="setView('report')"><span class="ico">📝</span><span><span class="t">דוח שירות</span><span class="d">תעודת משלוח / שירות ללקוח</span></span><span class="badge" id="reportBadge"></span></button>
+  <button type="button" class="home-btn" onclick="goScan('install')"><span class="ico">🔧</span><span><span class="t">התקנה חדשה</span><span class="d">סריקת לייבל ומסמך יצרן, רישום הדלת במאגר</span></span></button>
+</div>
+
 <!-- סריקת דלת: לייבל / הקלדה → כרטיס דלת או רישום חדש -->
 <div class="card" id="scanCard">
   <div class="card-title">סרוק דלת</div>
+  <div class="scan-intent" id="scanIntent"></div>
   <div class="scan-row">
     <button type="button" class="scan-cam" onclick="scanLabelInto('scanSerial', lookupDoor)">📷 צלם לייבל</button>
     <input type="text" id="scanSerial" placeholder="או הקלד מספר סידורי" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupDoor();}">
@@ -282,6 +311,8 @@
   <div class="scan-status" id="installStatus"></div>
 </div>
 
+<!-- דוח שירות -->
+<div id="reportView">
 <div class="card">
   <div class="card-title">פרטי קריאה</div>
   <div class="field-row">
@@ -383,6 +414,7 @@
   <button class="btn btn-secondary" onclick="previewPDF()">👁 תצוגה מקדימה</button>
   <button class="btn btn-primary" onclick="sendReport()">📤 שלח דוח</button>
 </div>
+</div><!-- /reportView -->
 
 <div id="pdfTemplate">
   <div class="pdf-header" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;border-bottom:3px solid #1a237e;padding-bottom:14px;">
@@ -1132,6 +1164,10 @@ async function lookupDoor() {
   try {
     const r = await fetchDoor(serial);
     if (!keepMsg) setMsg(st, '');
+    if (scanIntent === 'install') {
+      if (!r.found) { openInstall('install', { serial }); return; }
+      setMsg(st, 'הדלת ' + serial + ' כבר רשומה במאגר. אפשר לעדכן את הפרטים שלה.', 'err');
+    }
     if (r.found) renderDoor(r.door, r.history, r.photos); else renderNotFound(serial, r.history, r.photos);
   } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
 }
@@ -1207,6 +1243,7 @@ let currentDoorForReport = null;
 // ממלא את הדוח מכרטיס הדלת: לקוח (אם ריק) + דלת בדוח עם המספר והמיקום
 function startReportForDoor(door) {
   if (!door || !door.serial) return;
+  setView('report');
   const cn = document.getElementById('clientName');
   if (door.customer && !cn.value.trim()) {
     cn.value = door.customer;
@@ -1223,7 +1260,7 @@ function startReportForDoor(door) {
     if (door.productType) setProductType(card, door.productType);
   }
   showSerialHint(card.querySelector('.door-serial'), door.customer ? { found: true, door } : { found: false });
-  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
 }
 
 // בדוח: אחרי הקלדה/צילום של מספר סידורי — בודק במאגר ומציג רמז
@@ -1432,12 +1469,16 @@ function openInstall(mode, door) {
     card.dataset.bound = '1';
   }
   card.style.display = 'block';
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setView('install');
+  window.scrollTo({ top: 0 });
 }
 
 function closeInstall() {
   document.getElementById('installCard').style.display = 'none';
   installDoc = null;
+  if (currentView === 'install') {
+    if (history.state && history.state.view === 'install') history.back(); else setView('scan', true);
+  }
 }
 
 async function scanInstallDoc(file) {
@@ -1503,15 +1544,70 @@ async function saveInstall() {
     document.getElementById('scanSerial').value = door.serial;
     setMsg(document.getElementById('scanStatus'), (r.status === 'created' ? '✓ הדלת נרשמה במאגר' : '✓ פרטי הדלת עודכנו') + photoMsg, 'ok');
     if (r.docError) setMsg(document.getElementById('scanStatus'), '✓ הדלת נשמרה, אבל המסמך לא נשמר ב-Drive: ' + r.docError, 'err');
+    scanIntent = ''; renderScanIntent();
     await lookupDoor();
-    document.getElementById('scanCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo({ top: 0 });
   } catch (e) {
     setMsg(st, '❌ ' + e.message, 'err');
   } finally { btn.disabled = false; }
 }
 
-// יצירת דלת ראשונה ושורה ראשונה בחיובים הכלליים
+// יצירת דלת ראשונה
 addDoor();
+
+// ==========================================
+// מסכים: בית / סריקה / התקנה / דוח
+// כפתור "אחורה" בטלפון חוזר מסך אחד אחורה. ?mode=report|install|scan פותח ישר מסך (קיצורי דרך באייקון)
+// ==========================================
+const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת', install: 'התקנה', report: 'תעודת משלוח / שרות' };
+let currentView = 'home', scanIntent = '';
+function setView(v, replace) {
+  if (!VIEW_TITLES[v]) v = 'home';
+  if (v === currentView && !replace) return;
+  currentView = v;
+  document.body.dataset.view = v;
+  document.getElementById('headerTitle').textContent = VIEW_TITLES[v];
+  if (v === 'home') updateReportBadge();
+  if (v === 'report') setTimeout(resizeCanvas, 0); // הקנבס של החתימה צריך רוחב אמיתי
+  const url = location.pathname + (v === 'home' ? '' : '?mode=' + v);
+  try { if (replace) history.replaceState({ view: v }, '', url); else history.pushState({ view: v }, '', url); } catch (e) {}
+  if (v !== 'install') window.scrollTo({ top: 0 });
+}
+function goHome() { setView('home'); }
+function goScan(intent) {
+  scanIntent = intent || '';
+  renderScanIntent();
+  document.getElementById('doorResult').innerHTML = '';
+  setMsg(document.getElementById('scanStatus'), '');
+  document.getElementById('scanSerial').value = '';
+  setView('scan');
+}
+function renderScanIntent() {
+  document.getElementById('scanIntent').textContent = scanIntent === 'install'
+    ? 'התקנה חדשה: צלם את הלייבל של הדלת (או הקלד את המספר הסידורי). אחרי זה ייפתח טופס ההתקנה.' : '';
+}
+// יש דוח פתוח שלא נשלח? מסמנים על הכפתור במסך הבית
+function updateReportBadge() {
+  const started = [...document.querySelectorAll('#doorsContainer .door-card')].some(c =>
+      c.querySelector('.door-serial').value.trim() || c.querySelector('.door-work').value.trim() || photosOf(c).length)
+    || document.getElementById('clientName').value.trim();
+  const sent = /נשמר/.test(document.getElementById('statusBox').textContent);
+  document.getElementById('reportBadge').textContent = started && !sent ? 'דוח פתוח' : '';
+}
+window.addEventListener('popstate', e => {
+  const v = (e.state && e.state.view) || 'home';
+  if (currentView === 'install' && v !== 'install') { document.getElementById('installCard').style.display = 'none'; installDoc = null; }
+  currentView = '';  // כדי ש-setView לא ידלג
+  setView(v, true);
+});
+(function initView() {
+  const m = new URLSearchParams(location.search).get('mode');
+  try { history.replaceState({ view: 'home' }, '', location.pathname); } catch (e) {}
+  document.body.dataset.view = 'home';
+  if (m === 'install') goScan('install');
+  else if (m === 'scan') goScan('');
+  else if (m === 'report') setView('report');
+})();
 
 // ==========================================
 // מערכת ניהול והגדרות טכנאי
