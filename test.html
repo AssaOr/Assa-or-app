@@ -328,27 +328,13 @@
   <div id="doorsContainer"></div>
   <datalist id="productTypeList"><option value="רמפת העמסה"><option value="מגן משאית (Dock shelter)"><option value="וילון אוויר"><option value="מחסום"><option value="דלת סקציונלית"><option value="אחר"></datalist>
   <button class="add-row-btn" onclick="addDoor()">+ הוסף דלת</button>
+  <div class="sync-status" style="margin-top:8px;"><div class="sync-dot" id="partsSyncDot"></div><span id="partsSyncText">טוען חלקים...</span></div>
 </div>
 
-<!-- תיאור כללי + חיובים שאינם שייכים לדלת מסוימת (עבודה, נסיעה...) -->
-<div class="card">
-  <div class="card-title">תיאור כללי</div>
-  <textarea id="workDescription" rows="3" placeholder="תיאור כללי (לא חובה)..." style="width:100%;resize:vertical;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px;font-family:inherit;background:var(--gray);direction:rtl;margin-bottom:16px;"></textarea>
-
-  <div class="card-title" style="margin-top:4px;">חיובים כלליים</div>
-  <table class="service-table" id="serviceTable">
-    <thead>
-      <tr>
-        <th style="width:50px">כמות</th>
-        <th>תיאור חלק</th>
-        <th style="width:70px">מחיר ₪</th>
-        <th style="width:34px"></th>
-      </tr>
-    </thead>
-    <tbody id="tableBody" class="parts-body"></tbody>
-  </table>
-  <button class="add-row-btn" onclick="addRow('tableBody')">+ הוסף שורה</button>
-  <div class="sync-status" style="margin-top:8px;"><div class="sync-dot" id="partsSyncDot"></div><span id="partsSyncText">טוען חלקים...</span></div>
+<!-- תיאור כללי וחיובים כלליים הוסרו (30.11.26): החיוב לפי שעות וק"מ. האלמנטים נשארים מוסתרים כדי שהקוד הקיים ימשיך לעבוד -->
+<div hidden>
+  <textarea id="workDescription"></textarea>
+  <table id="serviceTable"><tbody id="tableBody" class="parts-body"></tbody></table>
 </div>
 
 <div class="card">
@@ -1526,7 +1512,6 @@ async function saveInstall() {
 
 // יצירת דלת ראשונה ושורה ראשונה בחיובים הכלליים
 addDoor();
-addRow('tableBody');
 
 // ==========================================
 // מערכת ניהול והגדרות טכנאי
@@ -1743,8 +1728,9 @@ function fillPdfFields() {
       body.appendChild(tr);
     }
   }
-  document.getElementById('pdf-general-block').style.display = (!doors.length || general.length) ? 'block' : 'none';
-  document.getElementById('pdf-desc-block').style.display = (!doors.length || descVal.trim()) ? 'block' : 'none';
+  // תיאור כללי וחיובים כלליים הוסרו מהטופס — מופיעים ב-PDF רק אם יש בהם תוכן (דוחות ישנים)
+  document.getElementById('pdf-general-block').style.display = general.length ? 'block' : 'none';
+  document.getElementById('pdf-desc-block').style.display = descVal.trim() ? 'block' : 'none';
 
   // סיכום סה"כ
   let sub = 0;
