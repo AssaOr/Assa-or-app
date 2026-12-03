@@ -217,6 +217,26 @@
   #homeBtn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
   .scan-intent { background: #fff7e0; border: 1px solid #f0d58a; color: #6b5200; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
   .scan-intent:empty { display: none; }
+  /* ── סורק QR חי ── */
+  #qrOverlay { position: fixed; inset: 0; background: #000; z-index: 10000; display: flex; flex-direction: column; }
+  #qrOverlay[hidden] { display: none; }
+  #qrOverlay video { flex: 1; width: 100%; object-fit: cover; min-height: 0; }
+  #qrOverlay .qr-frame { position: absolute; top: 42%; left: 50%; width: 64vw; height: 64vw; max-width: 320px; max-height: 320px; transform: translate(-50%, -50%); border: 3px solid rgba(255,255,255,.9); border-radius: 18px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
+  #qrOverlay .qr-hint { position: absolute; top: 12px; left: 0; right: 0; text-align: center; color: #fff; font-size: 15px; font-weight: 700; text-shadow: 0 1px 3px #000; padding: 0 16px; }
+  #qrOverlay .qr-bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); background: #111; }
+  #qrOverlay .qr-bar button { border: none; border-radius: 10px; padding: 13px; font-size: 16px; font-family: inherit; font-weight: 700; cursor: pointer; }
+  #qrOverlay .qr-ocr { background: var(--pink); color: #fff; }
+  #qrOverlay .qr-cancel { background: #333; color: #fff; }
+  /* מדבקת QR */
+  #qrLabelModal { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #qrLabelModal[hidden] { display: none; }
+  #qrLabelModal .box { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 360px; text-align: center; }
+  #qrLabelModal canvas { width: 100%; max-width: 280px; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+  #qrLabelModal .row { display: flex; gap: 8px; margin-top: 12px; }
+  #qrLabelModal .row button { flex: 1; padding: 11px; border-radius: 8px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--navy); }
+  #qrLabelModal .row button.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .public-door { text-align: center; padding: 10px 4px; }
+  .public-door .sn { font-size: 22px; font-weight: 800; color: var(--navy); direction: ltr; margin: 6px 0; }
 </style>
 
 <link rel="manifest" href="manifest-test.json">
@@ -282,12 +302,30 @@
   <div class="card-title">סרוק דלת</div>
   <div class="scan-intent" id="scanIntent"></div>
   <div class="scan-row">
-    <button type="button" class="scan-cam" onclick="scanLabelInto('scanSerial', lookupDoor)">📷 צלם לייבל</button>
+    <button type="button" class="scan-cam" onclick="openScanner('scanSerial', lookupDoor)">📷 סרוק</button>
     <input type="text" id="scanSerial" placeholder="או הקלד מספר סידורי" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupDoor();}">
     <button type="button" class="scan-go" onclick="lookupDoor()">חפש</button>
   </div>
   <div class="scan-status" id="scanStatus"></div>
   <div id="doorResult"></div>
+  <div id="qrOverlay" hidden>
+    <video id="qrVideo" playsinline muted></video>
+    <div class="qr-frame"></div>
+    <div class="qr-hint" id="qrHint">כוון את המצלמה למדבקת ה-QR</div>
+    <div class="qr-bar">
+      <button type="button" class="qr-ocr" onclick="scannerToOcr()">📸 אין QR — צלם לייבל יצרן</button>
+      <button type="button" class="qr-cancel" onclick="closeScanner(true)">ביטול / הקלדה ידנית</button>
+    </div>
+  </div>
+  <div id="qrLabelModal" hidden>
+    <div class="box">
+      <div style="font-weight:800;color:var(--navy);margin-bottom:10px;">מדבקת QR לדלת</div>
+      <canvas id="qrLabelCanvas"></canvas>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;direction:ltr" id="qrLabelUrl"></div>
+      <div class="row"><button type="button" class="primary" onclick="shareQrLabel()">שתף / הדפס</button><button type="button" onclick="downloadQrLabel()">שמור תמונה</button></div>
+      <div class="row"><button type="button" onclick="document.getElementById('qrLabelModal').hidden=true">סגור</button></div>
+    </div>
+  </div>
 </div>
 
 <!-- התקנה חדשה / רישום דלת קיימת -->
@@ -730,14 +768,37 @@ async function confirmMapPicker() {
 let allClients=[], allParts=[];
 function setSyncDot(id,state){const d=document.getElementById(id);if(!d)return;d.className='sync-dot'+(state==='ok'?' ok':state==='loading'?' loading':state==='err'?' err':'');}
 
+// ── קוד טכנאי: נשמר בטלפון, נשלח בכל בקשה. בלי קוד נכון השרת לא מחזיר נתונים ──
+function getTechCode() { try { return localStorage.getItem('assaor_tech_code') || ''; } catch (e) { return ''; } }
+let techCodePrompt = null;
+function askTechCode(wrong) {
+  if (techCodePrompt) return techCodePrompt; // כמה בקשות במקביל → שאלה אחת
+  techCodePrompt = new Promise(resolve => {
+    setTimeout(() => {
+      const c = prompt((wrong ? 'הקוד שגוי.\n\n' : '') + 'קוד טכנאי אסא-אור (מזינים פעם אחת בטלפון הזה):', '');
+      if (c && c.trim()) { try { localStorage.setItem('assaor_tech_code', c.trim()); } catch (e) {} resolve(true); }
+      else resolve(false);
+      techCodePrompt = null;
+    }, 0);
+  });
+  return techCodePrompt;
+}
+async function withTechCode(send) {
+  for (let i = 0; i < 3; i++) {
+    const res = await send(getTechCode());
+    if (!res || res.error !== 'unauthorized') return res;
+    if (!(await askTechCode(i > 0 || !!getTechCode()))) return { error: 'נדרש קוד טכנאי' };
+  }
+  return { error: 'קוד טכנאי שגוי' };
+}
+
 async function sheetsGet(action){
   if(!SCRIPT_URL||SCRIPT_URL==='YOUR_WEBAPP_URL_HERE') return null;
   try {
-    const r = await fetch(SCRIPT_URL + '?action=' + action, {
-      method: 'GET',
-      redirect: 'follow'
+    return await withTechCode(async k => {
+      const r = await fetch(SCRIPT_URL + '?action=' + action + '&k=' + encodeURIComponent(k), { method: 'GET', redirect: 'follow' });
+      return await r.json();
     });
-    return await r.json();
   } catch (e) {
     console.error('Error fetching data:', e);
     return null;
@@ -747,13 +808,15 @@ async function sheetsGet(action){
 async function sheetsPost(params){
   if(!SCRIPT_URL||SCRIPT_URL==='YOUR_WEBAPP_URL_HERE') return null;
   try {
-    const r = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // נמנע מ-CORS preflight מורכב
-      body: JSON.stringify(params),
-      redirect: 'follow'
+    return await withTechCode(async k => {
+      const r = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // נמנע מ-CORS preflight מורכב
+        body: JSON.stringify(Object.assign({}, params, { k })),
+        redirect: 'follow'
+      });
+      return await r.json();
     });
-    return await r.json();
   } catch (e) {
     console.error('Error posting data:', e);
     return null;
@@ -789,8 +852,9 @@ async function loadParts(){
 }
 
 // טעינת הנתונים בפועל — לקוחות וחלקים בלבד (לא מספר תעודה!)
-loadClients();
-loadParts();
+// מי שהגיע ממדבקת QR בלי קוד טכנאי לא מקבל בקשת קוד מיד
+const PUBLIC_VISIT = !!new URLSearchParams(location.search).get('d') && !getTechCode();
+if (!PUBLIC_VISIT) { loadClients(); loadParts(); }
 
 function getClientNames(){return allClients.map(c=>typeof c==='object'?c.name:c);}
 
@@ -896,7 +960,7 @@ function addDoor() {
       <label>מספר סידורי</label>
       <div class="serial-wrap">
         <input type="text" class="door-serial" placeholder="D 442515405 / LP-5627" autocomplete="off" autocapitalize="characters" oninput="this.closest('.field').classList.remove('invalid')" onchange="checkDoorSerial(this)">
-        <button type="button" class="serial-cam" title="צלם לייבל" onclick="scanLabelInto(this.previousElementSibling, inp => checkDoorSerial(inp))">📷</button>
+        <button type="button" class="serial-cam" title="סרוק QR או לייבל" onclick="openScanner(this.previousElementSibling, inp => checkDoorSerial(inp))">📷</button>
       </div>
       <div class="serial-hint"></div>
       <label class="noserial-label"><input type="checkbox" class="door-noserial" onchange="toggleNoSerial(this)"> אין מספר סידורי (יינתן מספר זמני)</label>
@@ -1218,6 +1282,7 @@ function renderDoor(door, history, photos) {
     <div class="door-actions">
       <button type="button" class="primary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות לדלת זו</button>
       <button type="button" class="secondary" onclick="openInstall('edit', currentDoorForReport)">✏️ עדכן פרטים</button>
+      <button type="button" class="secondary" onclick="showQrLabel(currentDoorForReport)">🏷 מדבקת QR</button>
     </div>
     ${historyHtml(door, history, photos)}
   </div>`;
@@ -1600,11 +1665,153 @@ window.addEventListener('popstate', e => {
   currentView = '';  // כדי ש-setView לא ידלג
   setView(v, true);
 });
+// ==========================================
+// סורק QR חי (מצלמה). בלי QR → צילום לייבל יצרן ו-OCR כמו קודם
+// המדבקה מכילה קישור: https://assaor.github.io/Assa-or-app/?d=<מספר סידורי>
+// ==========================================
+const QR_BASE_URL = 'https://assaor.github.io/Assa-or-app/';
+const JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const QRGEN_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+let qrStream = null, qrTimer = null, qrTarget = null, qrAfter = null;
+function loadScriptOnce(url) {
+  return new Promise((res, rej) => {
+    if (document.querySelector('script[data-src="' + url + '"]')) return res();
+    const sc = document.createElement('script'); sc.src = url; sc.dataset.src = url;
+    sc.onload = () => res(); sc.onerror = () => rej(new Error('טעינת רכיב נכשלה'));
+    document.head.appendChild(sc);
+  });
+}
+// מה שבתוך ה-QR → מספר סידורי (קישור שלנו, או טקסט של מספר סידורי)
+function serialFromQr(text) {
+  text = String(text || '').trim();
+  if (!text) return '';
+  try { const u = new URL(text); const v = u.searchParams.get('d') || u.searchParams.get('s'); if (v) return normSerial(v); } catch (e) {}
+  if (/^[A-Za-z0-9][A-Za-z0-9 .\/-]{2,30}$/.test(text)) return normSerial(text);
+  return '';
+}
+async function openScanner(target, after) {
+  qrTarget = typeof target === 'string' ? document.getElementById(target) : target;
+  qrAfter = after;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return scanLabelInto(qrTarget, qrAfter);
+  const ov = document.getElementById('qrOverlay'), video = document.getElementById('qrVideo');
+  document.getElementById('qrHint').textContent = 'כוון את המצלמה למדבקת ה-QR';
+  ov.hidden = false;
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    ov.hidden = true;
+    return scanLabelInto(qrTarget, qrAfter); // אין הרשאת מצלמה חיה → צילום רגיל
+  }
+  video.srcObject = qrStream;
+  try { await video.play(); } catch (e) {}
+  let detect;
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new BarcodeDetector({ formats: ['qr_code'] });
+      detect = async () => { const r = await det.detect(video); return r[0] && r[0].rawValue; };
+    } catch (e) {}
+  }
+  if (!detect) {
+    try { await loadScriptOnce(JSQR_URL); } catch (e) { document.getElementById('qrHint').textContent = 'הסורק לא נטען. צלם לייבל או הקלד ידנית.'; return; }
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+    detect = async () => {
+      if (!video.videoWidth) return null;
+      const w = Math.min(800, video.videoWidth), h = Math.round(video.videoHeight * w / video.videoWidth);
+      cv.width = w; cv.height = h; ctx.drawImage(video, 0, 0, w, h);
+      const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      return r && r.data;
+    };
+  }
+  const tick = async () => {
+    if (!qrStream) return;
+    try {
+      const raw = await detect();
+      if (raw) {
+        const sn = serialFromQr(raw);
+        if (sn) { qrFound(sn); return; }
+        document.getElementById('qrHint').textContent = 'זה לא QR של דלת. נסה שוב או צלם לייבל.';
+      }
+    } catch (e) {}
+    qrTimer = setTimeout(tick, 200);
+  };
+  tick();
+}
+function closeScanner(focusInput) {
+  clearTimeout(qrTimer); qrTimer = null;
+  if (qrStream) { qrStream.getTracks().forEach(t => t.stop()); qrStream = null; }
+  const v = document.getElementById('qrVideo'); v.srcObject = null;
+  document.getElementById('qrOverlay').hidden = true;
+  if (focusInput && qrTarget) qrTarget.focus();
+}
+function qrFound(sn) {
+  closeScanner(false);
+  if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
+  const inp = qrTarget;
+  inp.value = sn;
+  lastLabelParsed = null;
+  inp.closest('.field') && inp.closest('.field').classList.remove('invalid');
+  const st = inp.id === 'scanSerial' ? document.getElementById('scanStatus') : inp.closest('.field').querySelector('.serial-hint');
+  setMsg(st, '✓ QR: ' + sn, 'ok');
+  if (qrAfter) qrAfter(inp);
+}
+function scannerToOcr() { closeScanner(false); scanLabelInto(qrTarget, qrAfter); }
+
+// ── מדבקת QR לדלת: תמונה להדפסה במדפסת מדבקות (שיתוף לאפליקציית המדפסת) ──
+function qrLabelUrl(serial) { return QR_BASE_URL + '?d=' + encodeURIComponent(serialKeyC(serial)); }
+async function showQrLabel(door) {
+  if (!door || !door.serial) return;
+  try { await loadScriptOnce(QRGEN_URL); } catch (e) { alert('לא ניתן לטעון את מחולל ה-QR. בדוק חיבור.'); return; }
+  const url = qrLabelUrl(door.serial);
+  const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(), cell = 10, quiet = 4 * cell, size = n * cell + quiet * 2, textH = 70;
+  const cv = document.getElementById('qrLabelCanvas'), ctx = cv.getContext('2d');
+  cv.width = size; cv.height = size + textH;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(quiet + c * cell, quiet + r * cell, cell, cell);
+  ctx.textAlign = 'center'; ctx.direction = 'ltr';
+  ctx.font = 'bold 34px Arial'; ctx.fillText(door.serial, size / 2, size + 22);
+  ctx.font = '22px Arial'; ctx.fillText('ASSA-OR  Service', size / 2, size + 56);
+  document.getElementById('qrLabelUrl').textContent = url;
+  document.getElementById('qrLabelModal').hidden = false;
+  document.getElementById('qrLabelModal').dataset.serial = serialKeyC(door.serial);
+}
+function qrLabelBlob() { return new Promise(r => document.getElementById('qrLabelCanvas').toBlob(r, 'image/png')); }
+async function shareQrLabel() {
+  const blob = await qrLabelBlob(), name = 'QR_' + document.getElementById('qrLabelModal').dataset.serial + '.png';
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  downloadQrLabel();
+}
+async function downloadQrLabel() {
+  const blob = await qrLabelBlob(), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'QR_' + document.getElementById('qrLabelModal').dataset.serial + '.png';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+// ── הגעה ממדבקת QR (?d=...) ──
+async function openFromQrLink(sn) {
+  goScan('');
+  document.getElementById('scanSerial').value = sn;
+  if (getTechCode()) { lookupDoor(); return; }
+  // מבקר בלי קוד טכנאי: מידע מינימלי בלבד
+  const box = document.getElementById('doorResult');
+  box.innerHTML = '<div class="public-door"><div>דלת שהותקנה ומתוחזקת ע"י</div><div style="font-weight:800;color:var(--navy);font-size:18px;">אסא-אור טכנולוגיות</div><div class="sn"></div><div class="pd-model" style="color:var(--muted)"></div>' +
+    '<button type="button" class="btn btn-primary" style="margin-top:14px" onclick="askTechCode(false).then(ok => { if (ok) { loadClients(); loadParts(); lookupDoor(); } })">כניסת טכנאי</button></div>';
+  box.querySelector('.sn').textContent = sn;
+  try {
+    const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'publicDoor', serial: sn }) })).json();
+    if (r && r.found) box.querySelector('.pd-model').textContent = [r.productType, r.manufacturer, r.model].filter(Boolean).join(' · ');
+  } catch (e) {}
+}
+
 (function initView() {
   const m = new URLSearchParams(location.search).get('mode');
+  const dParam = new URLSearchParams(location.search).get('d');
   try { history.replaceState({ view: 'home' }, '', location.pathname); } catch (e) {}
   document.body.dataset.view = 'home';
-  if (m === 'install') goScan('install');
+  if (dParam && serialFromQr(dParam)) openFromQrLink(serialFromQr(dParam));
+  else if (m === 'install') goScan('install');
   else if (m === 'scan') goScan('');
   else if (m === 'report') setView('report');
 })();
@@ -1627,8 +1834,12 @@ function openTechSettings() {
   const origin = prompt('הכנס כתובת מוצא לחישוב ק"מ:', currentOrigin);
   if (origin === null) return;
 
+  const code = prompt('קוד טכנאי (השאר כמו שהוא אם לא השתנה):', getTechCode());
+  if (code === null) return;
+
   localStorage.setItem('assaor_tech_name', name.trim());
   localStorage.setItem('assaor_tech_origin', origin.trim());
+  if (code.trim()) localStorage.setItem('assaor_tech_code', code.trim());
 
   updateTechDisplay();
   alert('ההגדרות נשמרו בהצלחה!');
