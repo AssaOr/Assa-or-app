@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>אסא-אור | חתימה על תעודת שירות</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root { --navy: #1a237e; --pink: #e91e8c; --border: #dde3ec; --muted: #7a8599; --text: #1c2333; --ok: #1b8a4b; --err: #c62828; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: linear-gradient(135deg, #e8f4fd 0%, #f0e8f7 100%); min-height: 100vh; color: var(--text); padding-bottom: 40px; }
+  header { background: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 6px rgba(0,0,0,.06); }
+  header img { height: 34px; }
+  header .t { font-weight: 700; color: var(--navy); font-size: 15px; }
+  main { max-width: 680px; margin: 0 auto; padding: 14px 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 12px rgba(26,35,126,.08); }
+  .intro { font-size: 15px; line-height: 1.7; }
+  .intro b { color: var(--navy); }
+  .preview-wrap { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .preview-wrap .scaler { transform-origin: top right; width: 794px; }
+  label.f { display: block; font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+  input[type=text] { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 16px; font-family: inherit; }
+  .sig-box { border: 1.5px dashed var(--border); border-radius: 8px; background: #fafbfd; position: relative; touch-action: none; }
+  #sig { display: block; width: 100%; height: 160px; }
+  .sig-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #b5bdcc; font-size: 15px; pointer-events: none; }
+  .row { display: flex; gap: 10px; margin-top: 12px; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn { flex: 1; padding: 14px; border-radius: 10px; font-size: 16px; font-weight: 700; border: none; }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-primary:disabled { opacity: .5; }
+  .btn-light { background: #fff; color: var(--navy); border: 1.5px solid var(--border); }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 20px; }
+  .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+  .center { text-align: center; padding: 30px 16px; }
+  .center .big { font-size: 44px; margin-bottom: 10px; }
+  .center h2 { color: var(--navy); margin-bottom: 8px; }
+  .center a.btn { display: inline-block; text-decoration: none; margin-top: 16px; padding: 14px 28px; }
+  .small { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+  /* תבנית ה-PDF — זהה לאפליקציה */
+  #pdfTemplate, .pdfT { width: 794px; background: white; font-family: Arial, sans-serif; direction: rtl; padding: 40px 50px; color: #111; }
+  #pdfTemplate { position: fixed; top: -9999px; left: -9999px; }
+  .pdf-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 3px solid #1a237e; padding-bottom: 16px; }
+  .pdf-meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .pdf-meta-item { border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; text-align: right; }
+  .pdf-meta-item label { font-size: 10px; color: #888; display: block; margin-bottom: 2px; }
+  .pdf-meta-item span { font-size: 14px; font-weight: 700; color: #1a237e; }
+  .pdf-table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+  .pdf-table th { background: #1a237e; color: white; padding: 8px; text-align: center; font-size: 12px; }
+  .pdf-table td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+  .pdf-table .desc-col { text-align: right; }
+  .pdf-sig-img { width: 200px; height: 80px; border-bottom: 1px solid #111; }
+  .pdf-footer { margin-top: 20px; text-align: center; font-size: 10px; color: #aaa; border-top: 1px solid #eee; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header><span class="t">תעודת שירות לחתימה</span><img src="logo.png" alt="אסא-אור"></header>
+<main id="app"><div class="card center"><div class="big">⏳</div>טוען את התעודה...</div></main>
+<div id="pdfTemplate"></div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyFkfqhHrbUU2rNQdmR2S0QJaWOff2TKCQ4GoblQWD2wQ_y7OMRbnsSeRgt-urmQp1d/exec';
+const qs = new URLSearchParams(location.search);
+const REQ = { id: qs.get('r') || '', t: qs.get('t') || '' };
+const app = document.getElementById('app');
+
+async function api(params) {
+  const r = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, REQ, params)), redirect: 'follow' });
+  return r.json();
+}
+function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function safeUrl(u) { return /^https:\/\//.test(String(u || '')) ? String(u) : ''; }
+function fmtDate(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d || ''); }
+
+function screenDone(docNum, pdfUrl, already) {
+  const u = safeUrl(pdfUrl);
+  app.innerHTML = '<div class="card center"><div class="big">✅</div><h2></h2><div class="d"></div>' +
+    (u ? '<a class="btn btn-primary" target="_blank" rel="noopener">📄 צפייה בתעודה החתומה</a>' : '') +
+    '<div class="small">אפשר לסגור את הדף. עותק נשמר אצל אסא-אור.</div></div>';
+  app.querySelector('h2').textContent = already ? 'התעודה כבר נחתמה' : 'תודה! התעודה נחתמה';
+  app.querySelector('.d').textContent = docNum ? 'מס׳ תעודה ' + docNum : '';
+  if (u) app.querySelector('a').href = u;
+}
+function screenMsg(icon, title, text) {
+  app.innerHTML = '<div class="card center"><div class="big"></div><h2></h2><div class="d"></div></div>';
+  app.querySelector('.big').textContent = icon; app.querySelector('h2').textContent = title; app.querySelector('.d').textContent = text || '';
+}
+
+// ── חתימה באצבע ──
+let sig, sctx, hasSig = false, drawing = false;
+function setupSig() {
+  sig = document.getElementById('sig'); sctx = sig.getContext('2d');
+  const fit = () => {
+    const r = sig.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const old = hasSig ? sig.toDataURL() : null;
+    sig.width = Math.round(r.width * dpr); sig.height = Math.round(r.height * dpr);
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.lineWidth = 2.4; sctx.lineCap = 'round'; sctx.lineJoin = 'round'; sctx.strokeStyle = '#111';
+    if (old) { const im = new Image(); im.onload = () => sctx.drawImage(im, 0, 0, r.width, r.height); im.src = old; }
+  };
+  fit(); window.addEventListener('resize', fit);
+  const pos = e => { const r = sig.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return [p.clientX - r.left, p.clientY - r.top]; };
+  const start = e => { e.preventDefault(); drawing = true; const [x, y] = pos(e); sctx.beginPath(); sctx.moveTo(x, y); };
+  const move = e => { if (!drawing) return; e.preventDefault(); const [x, y] = pos(e); sctx.lineTo(x, y); sctx.stroke(); if (!hasSig) { hasSig = true; document.querySelector('.sig-hint').style.display = 'none'; } };
+  const end = () => { drawing = false; };
+  sig.addEventListener('mousedown', start); sig.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+  sig.addEventListener('touchstart', start, { passive: false }); sig.addEventListener('touchmove', move, { passive: false }); sig.addEventListener('touchend', end);
+}
+function clearSig() { sctx.clearRect(0, 0, sig.width, sig.height); hasSig = false; document.querySelector('.sig-hint').style.display = 'flex'; }
+
+// ── תצוגת התעודה מוקטנת לרוחב המסך ──
+function fitPreview() {
+  const wrap = document.querySelector('.preview-wrap'), sc = wrap && wrap.querySelector('.scaler');
+  if (!sc) return;
+  const k = wrap.clientWidth / 794;
+  sc.style.transform = 'scale(' + k + ')';
+  wrap.style.height = Math.ceil(sc.scrollHeight * k) + 'px';
+}
+
+function screenSign(data) {
+  app.innerHTML =
+    '<div class="card intro">שלום, זו תעודת שירות מ<b>אסא-אור טכנולוגיות</b> עבור <b class="c"></b> מביקור ב-<b class="v"></b>.<br>אנא עבור/י על הפרטים, ובסוף חתום/י באצבע.</div>' +
+    '<div class="card"><div class="preview-wrap"><div class="scaler pdfT"></div></div></div>' +
+    '<div class="card"><label class="f" for="signer">שם החותם</label><input type="text" id="signer" autocomplete="name" placeholder="שם מלא">' +
+    '<label class="f" style="margin-top:14px">חתימה</label><div class="sig-box"><canvas id="sig"></canvas><div class="sig-hint">חתום/י כאן באצבע</div></div>' +
+    '<div class="row"><button type="button" class="btn btn-light" onclick="clearSig()">נקה</button><button type="button" class="btn btn-primary" id="goBtn" onclick="submitSign()">✍️ אשר וחתום</button></div>' +
+    '<div class="msg" id="msg"></div><div class="small">בלחיצה על "אשר וחתום" אני מאשר/ת שקיבלתי את השירות והסחורה במצב תקין, כמפורט בתעודה.</div></div>';
+  app.querySelector('.c').textContent = data.clientName || '';
+  app.querySelector('.v').textContent = fmtDate(data.visitDate);
+  const sc = app.querySelector('.scaler');
+  sc.innerHTML = data.snapshotHtml;
+  sc.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); // התצוגה בלבד — בלי מזהים כפולים
+  document.getElementById('pdfTemplate').innerHTML = data.snapshotHtml;
+  setupSig();
+  fitPreview(); window.addEventListener('resize', fitPreview);
+  sc.querySelectorAll('img').forEach(im => im.addEventListener('load', fitPreview));
+}
+
+function setMsg(t, cls) { const m = document.getElementById('msg'); m.textContent = t; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+
+async function buildSignedPdf(docNum, signer) {
+  const T = document.getElementById('pdfTemplate');
+  const no = T.querySelector('#pdf-docNo'); if (no) no.textContent = 'מס׳ ' + docNum;
+  const img = T.querySelector('#pdf-sig');
+  img.src = sig.toDataURL('image/png'); img.style.display = 'block';
+  await new Promise(r => { if (img.complete) r(); else img.onload = r; });
+  const lab = T.querySelector('#pdf-sig-label');
+  const when = new Date().toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
+  if (lab) lab.textContent = 'חתימת הלקוח — ' + signer + ' · נחתם מרחוק ' + when;
+  T.style.display = 'block';
+  await new Promise(r => setTimeout(r, 300));
+  const canvas = await html2canvas(T, { scale: 1.5, useCORS: true, backgroundColor: '#fff' });
+  // קישור לחיץ לתמונות (אם יש)
+  let linkBox = null, linkUrl = '';
+  const linkEl = T.querySelector('#pdf-photos-link');
+  if (linkEl && linkEl.offsetParent && /^https:\/\//.test(linkEl.textContent.trim())) {
+    linkUrl = linkEl.textContent.trim();
+    const t = T.getBoundingClientRect(), r = linkEl.getBoundingClientRect(), k = 210 / t.width;
+    linkBox = { x: (r.left - t.left) * k, y: (r.top - t.top) * k, w: r.width * k, h: r.height * k };
+  }
+  const { jsPDF } = window.jspdf, pdf = new jsPDF('p', 'mm', 'a4');
+  const pageW = 210, pageH = 297, imgH = canvas.height * pageW / canvas.width;
+  const data = canvas.toDataURL('image/jpeg', 0.82), pages = Math.max(1, Math.ceil((imgH - 0.5) / pageH));
+  for (let i = 0; i < pages; i++) { if (i) pdf.addPage(); pdf.addImage(data, 'JPEG', 0, -i * pageH, pageW, imgH); }
+  if (linkBox) { const pg = Math.floor(linkBox.y / pageH); pdf.setPage(pg + 1); pdf.link(linkBox.x, linkBox.y - pg * pageH, linkBox.w, linkBox.h, { url: linkUrl }); pdf.setPage(pages); }
+  T.style.display = '';
+  return pdf.output('datauristring').split(',')[1];
+}
+
+let busy = false;
+async function submitSign() {
+  if (busy) return;
+  const signer = document.getElementById('signer').value.trim();
+  if (!signer) { setMsg('נא לכתוב את שם החותם', 'err'); document.getElementById('signer').focus(); return; }
+  if (!hasSig) { setMsg('נא לחתום במסגרת', 'err'); return; }
+  busy = true; const btn = document.getElementById('goBtn'); btn.disabled = true;
+  try {
+    setMsg('מאשר...');
+    const b = await api({ action: 'beginSign', signerName: signer });
+    if (b.error) throw new Error(b.error);
+    if (b.status === 'signed') { screenDone(b.docNum, b.pdfUrl, true); return; }
+    setMsg('יוצר את התעודה החתומה...');
+    const pdfBase64 = await buildSignedPdf(b.docNum, signer);
+    setMsg('שומר...');
+    let c;
+    for (let i = 0; i < 3; i++) { // ניסיון חוזר אם החיבור נפל
+      try { c = await api({ action: 'completeSign', pdfBase64 }); break; } catch (e) { if (i === 2) throw e; await new Promise(r => setTimeout(r, 1500)); }
+    }
+    if (c.error) throw new Error(c.error);
+    screenDone(c.docNum, c.pdfUrl, false);
+  } catch (e) {
+    setMsg('❌ ' + (e.message || 'אין חיבור') + ' — נסה/י שוב', 'err');
+    btn.disabled = false; busy = false;
+  }
+}
+
+(async function init() {
+  if (!REQ.id || !REQ.t) { screenMsg('⚠️', 'הקישור לא תקין', 'בקש/י מהטכנאי לשלוח שוב את הקישור.'); return; }
+  try {
+    const d = await api({ action: 'getSignRequest' });
+    if (d.error) { screenMsg('⚠️', d.error, 'בקש/י מהטכנאי לשלוח שוב את הקישור.'); return; }
+    if (d.status === 'נחתם') { screenDone(d.docNum, d.pdfUrl, true); return; }
+    if (d.status === 'בוטל') { screenMsg('🚫', 'הבקשה בוטלה', 'לפרטים: אסא-אור 051-5717314'); return; }
+    screenSign(d);
+  } catch (e) { screenMsg('📶', 'אין חיבור', 'בדוק/י את החיבור לאינטרנט ורענן/י את הדף.'); }
+})();
+</script>
+</body>
+</html>
