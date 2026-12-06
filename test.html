@@ -237,6 +237,24 @@
   #qrLabelModal .row button.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
   .public-door { text-align: center; padding: 10px 4px; }
   .public-door .sn { font-size: 22px; font-weight: 800; color: var(--navy); direction: ltr; margin: 6px 0; }
+  /* ── ממתינים לחתימה ── */
+  body[data-view="pending"] #homeView, body[data-view="pending"] #scanCard, body[data-view="pending"] #installCard, body[data-view="pending"] #reportView { display: none !important; }
+  body:not([data-view="pending"]) #pendingView { display: none; }
+  #pendingView { padding: 14px 14px 20px; max-width: 680px; margin: 0 auto; }
+  .pend-item { background: var(--white); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .pend-item.late { border-color: #e57373; }
+  .pend-item.done { opacity: .85; }
+  .pend-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .pend-client { font-weight: 800; color: var(--navy); font-size: 16px; }
+  .pend-age { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .pend-item.late .pend-age { color: #c62828; font-weight: 700; }
+  .pend-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .pend-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .pend-actions button, .pend-actions a { flex: 1; min-width: 80px; text-align: center; padding: 9px 6px; border-radius: 8px; font-size: 14px; font-family: inherit; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--navy); text-decoration: none; }
+  .pend-actions .wa { background: #25D366; border-color: #25D366; color: #fff; }
+  .pend-actions .danger { color: #c62828; }
+  .pend-empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .pend-h { font-size: 13px; font-weight: 700; color: var(--pink); margin: 16px 2px 8px; }
 </style>
 
 <link rel="manifest" href="manifest-test.json">
@@ -294,8 +312,12 @@
 <div id="homeView">
   <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת</span><span class="d">כרטיס הדלת, היסטוריית שירות ותמונות</span></span></button>
   <button type="button" class="home-btn" onclick="setView('report')"><span class="ico">📝</span><span><span class="t">דוח שירות</span><span class="d">תעודת משלוח / שירות ללקוח</span></span><span class="badge" id="reportBadge"></span></button>
+  <button type="button" class="home-btn" onclick="openPending()"><span class="ico">✍️</span><span><span class="t">ממתינים לחתימה</span><span class="d">דוחות שנשלחו ללקוח לחתימה מרחוק</span></span><span class="badge" id="pendingBadge"></span></button>
   <button type="button" class="home-btn" onclick="goScan('install')"><span class="ico">🔧</span><span><span class="t">התקנה חדשה</span><span class="d">סריקת לייבל ומסמך יצרן, רישום הדלת במאגר</span></span></button>
 </div>
+
+<!-- ממתינים לחתימה -->
+<div id="pendingView"><div id="pendingList"><div class="pend-empty">טוען...</div></div></div>
 
 <!-- סריקת דלת: לייבל / הקלדה → כרטיס דלת או רישום חדש -->
 <div class="card" id="scanCard">
@@ -452,6 +474,9 @@
   <button class="btn btn-secondary" onclick="previewPDF()">👁 תצוגה מקדימה</button>
   <button class="btn btn-primary" onclick="sendReport()">📤 שלח דוח</button>
 </div>
+<div class="btn-row" style="margin-top:8px">
+  <button class="btn btn-secondary" onclick="sendForSignature()">✍️ הלקוח לא כאן — שלח לחתימה מרחוק</button>
+</div>
 </div><!-- /reportView -->
 
 <div id="pdfTemplate">
@@ -516,7 +541,7 @@
         הריני מאשר כי בדקתי את הסחורה<br>וקיבלתי אותה במצב תקין
       </div>
       <img id="pdf-sig" class="pdf-sig-img" src="" alt="" style="width:100%;height:70px;border-bottom:2px solid #111;display:block;">
-      <div style="font-size:10px;color:#888;margin-top:4px;">חתימת הלקוח</div>
+      <div id="pdf-sig-label" style="font-size:10px;color:#888;margin-top:4px;">חתימת הלקוח</div>
     </div>
     <div style="min-width:200px;">
       <table style="width:100%;border-collapse:collapse;font-size:12px;">
@@ -533,6 +558,7 @@
           <td id="pdf-total" style="border:1px solid #1a237e;padding:7px 10px;text-align:left;direction:ltr;font-weight:700;"></td>
         </tr>
       </table>
+      <div id="pdf-tech-block" style="margin-top:12px;font-size:12px;color:#333;border:1px solid #ddd;border-radius:6px;padding:7px 10px;">טכנאי מבצע: <strong id="pdf-tech" style="color:#1a237e;"></strong></div>
     </div>
   </div>
   <div class="pdf-footer">☎ 051-5717314 &nbsp;|&nbsp; office@assaor.com &nbsp;|&nbsp; www.assaor.com</div>
@@ -1624,7 +1650,7 @@ addDoor();
 // מסכים: בית / סריקה / התקנה / דוח
 // כפתור "אחורה" בטלפון חוזר מסך אחד אחורה. ?mode=report|install|scan פותח ישר מסך (קיצורי דרך באייקון)
 // ==========================================
-const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת', install: 'התקנה', report: 'תעודת משלוח / שרות' };
+const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה' };
 let currentView = 'home', scanIntent = '';
 function setView(v, replace) {
   if (!VIEW_TITLES[v]) v = 'home';
@@ -1632,7 +1658,7 @@ function setView(v, replace) {
   currentView = v;
   document.body.dataset.view = v;
   document.getElementById('headerTitle').textContent = VIEW_TITLES[v];
-  if (v === 'home') updateReportBadge();
+  if (v === 'home') { updateReportBadge(); refreshPendingBadge(); }
   if (v === 'report') setTimeout(resizeCanvas, 0); // הקנבס של החתימה צריך רוחב אמיתי
   const url = location.pathname + (v === 'home' ? '' : '?mode=' + v);
   try { if (replace) history.replaceState({ view: v }, '', url); else history.pushState({ view: v }, '', url); } catch (e) {}
@@ -1814,6 +1840,7 @@ async function openFromQrLink(sn) {
   else if (m === 'install') goScan('install');
   else if (m === 'scan') goScan('');
   else if (m === 'report') setView('report');
+  if (!PUBLIC_VISIT) setTimeout(refreshPendingBadge, 1500);
 })();
 
 // ==========================================
@@ -1992,6 +2019,9 @@ function fillPdfFields() {
   document.getElementById('pdf-hours').textContent = document.getElementById('totalHours').value;
   const kmVal = document.getElementById('kmField').value;
   document.getElementById('pdf-km').textContent = kmVal ? kmVal + ' ק"מ' : '';
+  const techVal = (localStorage.getItem('assaor_tech_name') || '').trim();
+  document.getElementById('pdf-tech').textContent = techVal;
+  document.getElementById('pdf-tech-block').style.display = techVal ? 'block' : 'none';
 
   const remarksVal = document.getElementById('remarks').value;
   document.getElementById('pdf-remarks').textContent = remarksVal;
@@ -2142,6 +2172,188 @@ function downloadLast() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+// פרמטרי הדוח לשמירה בגיליון (משותף לשליחה רגילה ולחתימה מרחוק)
+function collectReportParams(docNum) {
+  const clientVal = document.getElementById('clientName').value.trim();
+  const isNewClient = clientVal && !getClientNames().map(n=>n.toLowerCase()).includes(clientVal.toLowerCase()) ? '1' : '0';
+  const newPartsSet = new Set();
+  document.querySelectorAll('.parts-body tr').forEach(r => {
+    const desc = (r.querySelector('.desc')?.value || '').trim();
+    if (desc && !allParts.map(p=>p.toLowerCase()).includes(desc.toLowerCase())) newPartsSet.add(desc);
+  });
+  const items = [];
+  document.querySelectorAll('.parts-body tr').forEach(r => {
+    const q=r.querySelector('.qty')?.value||'', d=r.querySelector('.desc')?.value||'', p=r.querySelector('.price')?.value||'';
+    if (q||d) items.push([q+'x', d, p?'₪'+p:''].filter(Boolean).join(' '));
+  });
+  const doorsData = collectDoors().map(d => ({
+    serial: d.serial || d.tempSerial,
+    isTemp: !d.serial && d.noSerial ? '1' : '0',
+    productType: d.productType, location: d.location, fault: d.fault, work: d.work, status: d.status, parts: d.parts
+  }));
+  return {
+    docNum: docNum,
+    techName: localStorage.getItem('assaor_tech_name') || '',
+    date: document.getElementById('dateField').value,
+    startTime: document.getElementById('startTime').value,
+    endTime: document.getElementById('endTime').value,
+    totalHours: document.getElementById('totalHours').value,
+    clientName: clientVal,
+    contactName: document.getElementById('contactName').value,
+    contactPhone: document.getElementById('contactPhone').value,
+    clientAddress: document.getElementById('clientAddress').value,
+    origin: document.getElementById('originAddress').value,
+    km: document.getElementById('kmField').value,
+    items: items.join(' | '),
+    remarks: document.getElementById('remarks').value,
+    workDescription: document.getElementById('workDescription').value,
+    isNewClient: isNewClient,
+    newParts: Array.from(newPartsSet).join('||'),
+    doors: JSON.stringify(doorsData),
+    generalParts: JSON.stringify(readPartRows(document.getElementById('tableBody')))
+  };
+}
+
+// ==========================================
+// חתימה מרחוק: הדוח נשלח בלי מספר. המספר ניתן רק כשהלקוח חותם (בדף sign.html)
+// ==========================================
+const SIGN_URL = 'https://assaor.github.io/Assa-or-app/sign.html';
+function newPendingId() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = '';
+  const rnd = crypto.getRandomValues(new Uint8Array(4)); rnd.forEach(b => r += abc[b % abc.length]);
+  return 'P' + String(d.getFullYear()).slice(-2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + r;
+}
+function signLink(id, token) { return SIGN_URL + '?r=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token); }
+function waPhone(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (/^0\d{8,9}$/.test(d)) d = '972' + d.slice(1);
+  return /^972\d{8,9}$/.test(d) ? d : '';
+}
+function openSignWhatsApp(link, client, visitDate, phone) {
+  const msg = 'שלום' + (client ? ' ' + client : '') + ',\nמצורפת תעודת שירות מאסא-אור' + (visitDate ? ' מביקור ב-' + fmtDateIL(visitDate) : '') +
+    '.\nאפשר לעבור עליה ולחתום כאן:\n' + link;
+  const ph = waPhone(phone);
+  window.location.href = 'https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(msg);
+}
+function fmtDateIL(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d || ''); }
+let lastSignRequest = null;
+
+async function sendForSignature() {
+  document.getElementById('sharePanel').style.display = 'none';
+  const sb = document.getElementById('statusBox');
+  const doorErr = validateDoors();
+  if (doorErr) { sb.textContent = '⚠ ' + doorErr; return; }
+  const client = document.getElementById('clientName').value.trim();
+  if (!client) { sb.textContent = '⚠ חסר שם לקוח'; return; }
+  if (hasSig && !confirm('הלקוח כבר חתם על המסך. לשלוח בכל זאת לחתימה מרחוק? (החתימה שעל המסך לא תיכלל)')) return;
+  const id = newPendingId();
+  try {
+    // דלתות בלי מספר סידורי: מספר זמני לפי המזהה — יוחלף במספר התעודה בחתימה
+    document.querySelectorAll('#doorsContainer .door-card').forEach((c, i) => {
+      c.dataset.tempSerial = c.querySelector('.door-noserial').checked ? ('TMP-' + id + '-' + (i + 1)) : '';
+    });
+    const photoJobs = Array.from(document.querySelectorAll('#doorsContainer .door-card'))
+      .map(c => ({ strip: c.querySelector('.photo-strip'), serial: normSerial(c.querySelector('.door-serial').value) || c.dataset.tempSerial || '' }))
+      .filter(j => photosOf(j.strip).length);
+    lastPhotosFolderUrl = '';
+    let photoWarn = '';
+    if (photoJobs.length) {
+      const up = await uploadPhotos(photoJobs, { kind: 'report', docNum: id, customer: client }, 'doc:' + id,
+        (i, n) => { sb.textContent = 'מעלה תמונות ' + i + '/' + n + '...'; });
+      lastPhotosFolderUrl = safeUrl(up.folderUrl);
+      if (up.failed) photoWarn = ' · ⚠ ' + up.failed + ' תמונות לא עלו';
+    }
+    sb.textContent = 'מכין את הדוח לחתימה...';
+    // צילום מצב של תבנית ה-PDF בלי מספר ובלי חתימה — הלקוח רואה וחותם על בדיוק את זה
+    const keepDoc = currentDocNum, keepSig = hasSig;
+    currentDocNum = ''; hasSig = false;
+    fillPdfFields();
+    const snapshotHtml = document.getElementById('pdfTemplate').innerHTML;
+    currentDocNum = keepDoc; hasSig = keepSig;
+    const params = collectReportParams('');
+    const doorsSummary = collectDoors().map(d => [d.serial || 'ללא מספר', d.location].filter(Boolean).join(' · ')).join(' | ');
+    const r = await sheetsPost({
+      action: 'createSignRequest', id, snapshotHtml, reportParams: JSON.stringify(params),
+      clientName: client, techName: params.techName, visitDate: params.date, doorsSummary, phone: params.contactPhone
+    });
+    if (!r || r.error || !r.token) throw new Error((r && r.error) || 'אין חיבור לשרת');
+    lastSignRequest = { id, token: r.token, client, visitDate: params.date, phone: params.contactPhone };
+    sb.textContent = '✍️ נשלח לחתימה (' + client + '). מספר תעודה יינתן כשהלקוח יחתום.' + photoWarn;
+    const sp = document.getElementById('sharePanel');
+    sp.style.display = 'flex';
+    document.getElementById('waBtn').onclick = () => openSignWhatsApp(signLink(id, r.token), client, params.date, params.contactPhone);
+    openSignWhatsApp(signLink(id, r.token), client, params.date, params.contactPhone);
+  } catch (e) {
+    sb.textContent = '❌ שליחה לחתימה נכשלה: ' + e.message;
+  }
+}
+
+// ── רשימת ממתינים ──
+let pendingItems = [], pendingFetchedAt = 0;
+async function fetchPending() {
+  const r = await sheetsPost({ action: 'listSignRequests' });
+  if (!r || r.error) throw new Error((r && r.error) || 'אין חיבור לשרת');
+  pendingItems = r.items || []; pendingFetchedAt = Date.now();
+  return pendingItems;
+}
+function daysSince(s) { const t = Date.parse(String(s || '').replace(' ', 'T')); return isNaN(t) ? 0 : Math.floor((Date.now() - t) / 86400000); }
+async function refreshPendingBadge() {
+  if (!getTechCode() || Date.now() - pendingFetchedAt < 60000) return renderPendingBadge();
+  try { await fetchPending(); } catch (e) {}
+  renderPendingBadge();
+}
+function renderPendingBadge() {
+  const n = pendingItems.filter(i => i.status === 'ממתין' || i.status === 'בחתימה').length;
+  document.getElementById('pendingBadge').textContent = n ? n + ' ממתינים' : '';
+}
+async function openPending() {
+  setView('pending');
+  const box = document.getElementById('pendingList');
+  box.innerHTML = '<div class="pend-empty">טוען...</div>';
+  try { await fetchPending(); } catch (e) { box.innerHTML = ''; const d = document.createElement('div'); d.className = 'pend-empty'; d.textContent = '❌ ' + e.message; box.appendChild(d); return; }
+  renderPending();
+}
+function renderPending() {
+  const box = document.getElementById('pendingList');
+  box.innerHTML = '';
+  const open = pendingItems.filter(i => i.status === 'ממתין' || i.status === 'בחתימה');
+  const done = pendingItems.filter(i => i.status === 'נחתם');
+  if (!open.length) { const d = document.createElement('div'); d.className = 'pend-empty'; d.textContent = 'אין דוחות שממתינים לחתימה 👍'; box.appendChild(d); }
+  open.forEach(it => box.appendChild(pendingCard(it)));
+  if (done.length) {
+    const h = document.createElement('div'); h.className = 'pend-h'; h.textContent = 'נחתמו לאחרונה'; box.appendChild(h);
+    done.forEach(it => box.appendChild(pendingCard(it)));
+  }
+  renderPendingBadge();
+}
+function pendingCard(it) {
+  const d = document.createElement('div');
+  const age = daysSince(it.created), isDone = it.status === 'נחתם';
+  d.className = 'pend-item' + (isDone ? ' done' : (age >= 3 ? ' late' : ''));
+  d.innerHTML = '<div class="pend-top"><span class="pend-client"></span><span class="pend-age"></span></div><div class="pend-sub s1"></div><div class="pend-sub s2"></div><div class="pend-actions"></div>';
+  d.querySelector('.pend-client').textContent = it.client || '—';
+  d.querySelector('.pend-age').textContent = isDone ? ('✓ ' + it.docNum) : (age === 0 ? 'נשלח היום' : 'נשלח לפני ' + age + (age === 1 ? ' יום' : ' ימים'));
+  d.querySelector('.s1').textContent = 'ביקור ' + fmtDateIL(it.visitDate) + (it.tech ? ' · ' + it.tech : '') + (it.status === 'בחתימה' ? ' · בתהליך חתימה' : '');
+  d.querySelector('.s2').textContent = isDone ? ('נחתם ע"י ' + (it.signer || '') + ' · ' + it.signedAt) : (it.doors || '');
+  const act = d.querySelector('.pend-actions');
+  const add = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; act.appendChild(b); return b; };
+  if (isDone) {
+    const u = safeUrl(it.pdfUrl);
+    if (u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '📄 PDF'; act.appendChild(a); }
+  } else {
+    add('💬 שלח שוב', 'wa', () => openSignWhatsApp(signLink(it.id, it.token), it.client, it.visitDate, it.phone));
+    add('👁 פתח', '', () => window.open(signLink(it.id, it.token), '_blank'));
+    add('בטל', 'danger', async () => {
+      if (!confirm('לבטל את הבקשה לחתימה של ' + (it.client || '') + '? הקישור שנשלח ללקוח יפסיק לעבוד.')) return;
+      const r = await sheetsPost({ action: 'cancelSignRequest', id: it.id });
+      if (!r || r.error) { alert('הביטול נכשל: ' + ((r && r.error) || 'אין חיבור')); return; }
+      pendingItems = pendingItems.filter(x => x.id !== it.id); renderPending();
+    });
+  }
+  return d;
+}
+
 async function sendReport() {
   document.getElementById('sharePanel').style.display = 'none';
   // בדיקת דלתות לפני הנפקת מספר תעודה
@@ -2190,34 +2402,8 @@ async function sendReport() {
     const filename = `assaor_${currentDocNum}.pdf`;
     const file = new File([blob], filename, { type: 'application/pdf' });
 
-    // שלב 2: זהה האם הלקוח חדש
-    const clientVal = document.getElementById('clientName').value.trim();
-    const isNewClient = clientVal && !getClientNames().map(n=>n.toLowerCase()).includes(clientVal.toLowerCase()) ? '1' : '0';
-
-    // שלב 3: זהה חלקים חדשים שלא ברשימת allParts
-    const newPartsSet = new Set();
-    document.querySelectorAll('.parts-body tr').forEach(r => {
-      const desc = (r.querySelector('.desc')?.value || '').trim();
-      if (desc && !allParts.map(p=>p.toLowerCase()).includes(desc.toLowerCase())) {
-        newPartsSet.add(desc);
-      }
-    });
-    const newPartsStr = Array.from(newPartsSet).join('||');
-
-    // שלב 4: אסוף פירוט שורות לעמודת "פירוט" בגיליון
-    const items = [];
-    document.querySelectorAll('.parts-body tr').forEach(r => {
-      const q=r.querySelector('.qty')?.value||'', d=r.querySelector('.desc')?.value||'', p=r.querySelector('.price')?.value||'';
-      if (q||d) items.push([q+'x', d, p?'₪'+p:''].filter(Boolean).join(' '));
-    });
-
-    // דלתות + חיובים כלליים — נשמרים בשורות נפרדות בגיליון
-    const doorsData = collectDoors().map(d => ({
-      serial: d.serial || d.tempSerial,
-      isTemp: !d.serial && d.noSerial ? '1' : '0',
-      productType: d.productType, location: d.location, fault: d.fault, work: d.work, status: d.status, parts: d.parts
-    }));
-    const generalParts = readPartRows(document.getElementById('tableBody'));
+    const reportParams = collectReportParams(currentDocNum);
+    const clientVal = reportParams.clientName;
 
     lastPdf = { file, blob, filename };
     lastPdfUrl = '';
@@ -2238,35 +2424,14 @@ async function sendReport() {
       } catch (mailErr) {
         console.log('Archive/email failed', mailErr);
       }
-      const saved = await sheetsPost({
-        action: 'saveReport',
-        docNum: currentDocNum,
-        techName: localStorage.getItem('assaor_tech_name') || '',
-        date: document.getElementById('dateField').value,
-        startTime: document.getElementById('startTime').value,
-        endTime: document.getElementById('endTime').value,
-        totalHours: document.getElementById('totalHours').value,
-        clientName: clientVal,
-        contactName: document.getElementById('contactName').value,
-        contactPhone: document.getElementById('contactPhone').value,
-        clientAddress: document.getElementById('clientAddress').value,
-        origin: document.getElementById('originAddress').value,
-        km: document.getElementById('kmField').value,
-        items: items.join(' | '),
-        remarks: document.getElementById('remarks').value,
-        workDescription: document.getElementById('workDescription').value,
-        isNewClient: isNewClient,
-        newParts: newPartsStr,
-        pdfUrl: pdfUrl,
-        doors: JSON.stringify(doorsData),
-        generalParts: JSON.stringify(generalParts)
-      });
+      const saved = await sheetsPost(Object.assign({ action: 'saveReport' }, reportParams, { pdfUrl: pdfUrl }));
       return { pdfUrl, saved };
     })();
 
     document.getElementById('statusBox').textContent = 'שומר בארכיון...';
     const result = await serverWork;
     lastPdfUrl = (result && result.pdfUrl) || '';
+    document.getElementById('waBtn').onclick = sendWhatsApp; // אחרי שליחה לחתימה הכפתור הצביע לקישור החתימה
     document.getElementById('sharePanel').style.display = 'flex';
     const savedOk = result && result.saved && result.saved.status === 'saved';
     if (!savedOk) {
