@@ -2284,8 +2284,11 @@ async function sendForSignature() {
     sb.textContent = '✍️ נשלח לחתימה (' + client + '). מספר תעודה יינתן כשהלקוח יחתום.' + photoWarn;
     const sp = document.getElementById('sharePanel');
     sp.style.display = 'flex';
-    document.getElementById('waBtn').onclick = () => openSignWhatsApp(signLink(id, r.token), client, params.date, params.contactPhone);
-    openSignWhatsApp(signLink(id, r.token), client, params.date, params.contactPhone);
+    // וואטסאפ נפתח רק מלחיצה ישירה של הטכנאי — פתיחה אוטומטית אחרי ההמתנה לשרת מובילה לדף ההורדה של וואטסאפ
+    const wb = document.getElementById('waBtn');
+    wb.textContent = '💬 שלח ללקוח בוואטסאפ';
+    wb.onclick = () => openSignWhatsApp(signLink(id, r.token), client, params.date, params.contactPhone);
+    sb.textContent += ' לחץ על הכפתור הירוק כדי לשלוח ללקוח.';
   } catch (e) {
     sb.textContent = '❌ שליחה לחתימה נכשלה: ' + e.message;
   }
@@ -2434,6 +2437,7 @@ async function sendReport() {
     const result = await serverWork;
     lastPdfUrl = (result && result.pdfUrl) || '';
     document.getElementById('waBtn').onclick = sendWhatsApp; // אחרי שליחה לחתימה הכפתור הצביע לקישור החתימה
+    document.getElementById('waBtn').textContent = '💬 שלח בוואטסאפ';
     document.getElementById('sharePanel').style.display = 'flex';
     const savedOk = result && result.saved && result.saved.status === 'saved';
     if (!savedOk) {
