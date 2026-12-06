@@ -330,24 +330,6 @@
   </div>
   <div class="scan-status" id="scanStatus"></div>
   <div id="doorResult"></div>
-  <div id="qrOverlay" hidden>
-    <video id="qrVideo" playsinline muted></video>
-    <div class="qr-frame"></div>
-    <div class="qr-hint" id="qrHint">כוון את המצלמה למדבקת ה-QR</div>
-    <div class="qr-bar">
-      <button type="button" class="qr-ocr" onclick="scannerToOcr()">📸 אין QR — צלם לייבל יצרן</button>
-      <button type="button" class="qr-cancel" onclick="closeScanner(true)">ביטול / הקלדה ידנית</button>
-    </div>
-  </div>
-  <div id="qrLabelModal" hidden>
-    <div class="box">
-      <div style="font-weight:800;color:var(--navy);margin-bottom:10px;">מדבקת QR לדלת</div>
-      <canvas id="qrLabelCanvas"></canvas>
-      <div style="font-size:12px;color:var(--muted);margin-top:6px;direction:ltr" id="qrLabelUrl"></div>
-      <div class="row"><button type="button" class="primary" onclick="shareQrLabel()">שתף / הדפס</button><button type="button" onclick="downloadQrLabel()">שמור תמונה</button></div>
-      <div class="row"><button type="button" onclick="document.getElementById('qrLabelModal').hidden=true">סגור</button></div>
-    </div>
-  </div>
 </div>
 
 <!-- התקנה חדשה / רישום דלת קיימת -->
@@ -478,6 +460,26 @@
   <button class="btn btn-secondary" onclick="sendForSignature()">✍️ הלקוח לא כאן — שלח לחתימה מרחוק</button>
 </div>
 </div><!-- /reportView -->
+
+<!-- סורק QR ומדבקה — מחוץ למסכים, כדי שיופיעו בכל מסך -->
+<div id="qrOverlay" hidden>
+    <video id="qrVideo" playsinline muted></video>
+    <div class="qr-frame"></div>
+    <div class="qr-hint" id="qrHint">כוון את המצלמה למדבקת ה-QR</div>
+    <div class="qr-bar">
+      <button type="button" class="qr-ocr" onclick="scannerToOcr()">📸 אין QR — צלם לייבל יצרן</button>
+      <button type="button" class="qr-cancel" onclick="closeScanner(true)">ביטול / הקלדה ידנית</button>
+    </div>
+  </div>
+  <div id="qrLabelModal" hidden>
+    <div class="box">
+      <div style="font-weight:800;color:var(--navy);margin-bottom:10px;">מדבקת QR לדלת</div>
+      <canvas id="qrLabelCanvas"></canvas>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;direction:ltr" id="qrLabelUrl"></div>
+      <div class="row"><button type="button" class="primary" onclick="shareQrLabel()">שתף / הדפס</button><button type="button" onclick="downloadQrLabel()">שמור תמונה</button></div>
+      <div class="row"><button type="button" onclick="document.getElementById('qrLabelModal').hidden=true">סגור</button></div>
+    </div>
+  </div>
 
 <div id="pdfTemplate">
   <div class="pdf-header" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;border-bottom:3px solid #1a237e;padding-bottom:14px;">
