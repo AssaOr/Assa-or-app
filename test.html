@@ -206,6 +206,10 @@
   body[data-view="install"] #installCard { display: block !important; }
   body:not([data-view="report"]) #docNumber { display: none; }
   body[data-view="home"] #homeBtn { visibility: hidden; }
+  /* מבקר שסרק QR בלי קוד טכנאי: רק כרטיס הדלת הציבורי */
+  body.public #homeBtn, body.public #techSettingsBtn, body.public #techStrip, body.public #homeView, body.public #pendingView,
+  body.public #installCard, body.public #reportView, body.public #scanCard .scan-row, body.public #scanCard .card-title,
+  body.public #scanIntent, body.public #scanStatus { display: none !important; }
   #homeView { padding: 14px 14px 20px; max-width: 680px; margin: 0 auto; }
   .home-btn { display: flex; align-items: center; gap: 14px; width: 100%; background: var(--white); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 16px; margin: 0 0 12px; box-shadow: var(--shadow); font-family: inherit; text-align: right; cursor: pointer; color: var(--text); }
   .home-btn:active { transform: scale(.99); }
@@ -300,7 +304,7 @@
     <div class="doc-number" id="docNumber" style="font-size:15px;font-weight:800;color:var(--navy);">מס׳ ___</div>
   </div>
   <button id="homeBtn" type="button" onclick="goHome()" title="מסך הבית">🏠</button>
-  <button onclick="openTechSettings()" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:18px;cursor:pointer;flex-shrink:0;" title="הגדרות טכנאי">👷</button>
+  <button id="techSettingsBtn" onclick="openTechSettings()" style="background:none;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:18px;cursor:pointer;flex-shrink:0;" title="הגדרות טכנאי">👷</button>
 </div>
 
 <div id="techStrip" class="tech-strip" style="display:none;">
@@ -1652,6 +1656,7 @@ const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דל�
 let currentView = 'home', scanIntent = '';
 function setView(v, replace) {
   if (!VIEW_TITLES[v]) v = 'home';
+  if (document.body.classList.contains('public')) v = 'scan'; // מבקר בלי קוד — נשאר בכרטיס הדלת
   if (v === currentView && !replace) return;
   currentView = v;
   document.body.dataset.view = v;
@@ -1659,6 +1664,7 @@ function setView(v, replace) {
   if (v === 'home') { updateReportBadge(); refreshPendingBadge(); }
   if (v === 'report') setTimeout(resizeCanvas, 0); // הקנבס של החתימה צריך רוחב אמיתי
   const url = location.pathname + (v === 'home' ? '' : '?mode=' + v);
+  if (document.body.classList.contains('public')) return; // משאירים את ?d= בכתובת (גם אחרי רענון)
   try { if (replace) history.replaceState({ view: v }, '', url); else history.pushState({ view: v }, '', url); } catch (e) {}
   if (v !== 'install') window.scrollTo({ top: 0 });
 }
@@ -1815,13 +1821,16 @@ async function downloadQrLabel() {
 
 // ── הגעה ממדבקת QR (?d=...) ──
 async function openFromQrLink(sn) {
+  if (!getTechCode()) document.body.classList.add('public');
   goScan('');
   document.getElementById('scanSerial').value = sn;
   if (getTechCode()) { lookupDoor(); return; }
-  // מבקר בלי קוד טכנאי: מידע מינימלי בלבד
+  // מבקר בלי קוד טכנאי: מידע מינימלי בלבד, בלי גישה לשאר המסכים
+  document.body.classList.add('public');
+  document.getElementById('headerTitle').textContent = 'אסא-אור טכנולוגיות';
   const box = document.getElementById('doorResult');
   box.innerHTML = '<div class="public-door"><div>דלת שהותקנה ומתוחזקת ע"י</div><div style="font-weight:800;color:var(--navy);font-size:18px;">אסא-אור טכנולוגיות</div><div class="sn"></div><div class="pd-model" style="color:var(--muted)"></div>' +
-    '<button type="button" class="btn btn-primary" style="margin-top:14px" onclick="askTechCode(false).then(ok => { if (ok) { loadClients(); loadParts(); lookupDoor(); } })">כניסת טכנאי</button></div>';
+    '<button type="button" class="btn btn-primary" style="margin-top:14px" onclick="askTechCode(false).then(ok => { if (ok) { document.body.classList.remove(\'public\'); loadClients(); loadParts(); lookupDoor(); refreshPendingBadge(); } })">כניסת טכנאי</button></div>';
   box.querySelector('.sn').textContent = sn;
   try {
     const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'publicDoor', serial: sn }) })).json();
@@ -1832,7 +1841,7 @@ async function openFromQrLink(sn) {
 (function initView() {
   const m = new URLSearchParams(location.search).get('mode');
   const dParam = new URLSearchParams(location.search).get('d');
-  try { history.replaceState({ view: 'home' }, '', location.pathname); } catch (e) {}
+  if (!PUBLIC_VISIT) try { history.replaceState({ view: 'home' }, '', location.pathname); } catch (e) {}
   document.body.dataset.view = 'home';
   if (dParam && serialFromQr(dParam)) openFromQrLink(serialFromQr(dParam));
   else if (m === 'install') goScan('install');
