@@ -1439,7 +1439,7 @@ function updateInstClientHint() {
   if (addrField) addrField.querySelector('label').classList.toggle('req', !!v && !c);
   if (!v) { setMsg(hint, ''); return; }
   if (c) setMsg(hint, '✓ לקוח קיים' + (c.address ? ' · ' + c.address : ''), 'ok');
-  else setMsg(hint, '🆕 לקוח חדש — יתווסף לרשימת הלקוחות. מלא כתובת.');
+  else setMsg(hint, '🆕 לקוח חדש — יתווסף לרשימת הלקוחות.');
 }
 document.addEventListener('click', e => {
   const dd = document.getElementById('instClientDropdown');
@@ -1473,10 +1473,10 @@ function toggleInstallType() {
 // ── טופס התקנה / רישום / עדכון ──
 const OPENING_DEVICES = ['לולאת השראה', 'רדאר', 'לחצן', 'משיכה', 'שלט', 'אחר'];
 const INSTALL_MAIN = [
-  ['serial', 'מספר סידורי', 'all'], ['manufacturer', 'יצרן', 'install', 'select'], ['model', 'דגם', 'install'],
-  ['customer', 'לקוח', 'reg', 'client'], ['siteAddress', 'כתובת האתר'], ['location', 'מיקום באתר', 'reg', 'wide'],
-  ['installDate', 'תאריך התקנה', 'install', 'date'], ['installer', 'מתקין', 'install'],
-  ['openingDevices', 'אמצעי פתיחה שהותקנו', 'install', 'chips'], ['orderNumber', 'מספר הזמנה'], ['project', 'פרויקט במסמך'],
+  ['serial', 'מספר סידורי', 'all'], ['manufacturer', 'יצרן', '', 'select'], ['model', 'דגם'],
+  ['customer', 'לקוח', 'all', 'client'], ['siteAddress', 'כתובת האתר'], ['location', 'מיקום באתר', '', 'wide'],
+  ['installDate', 'תאריך התקנה', '', 'date'], ['installer', 'מתקין'],
+  ['openingDevices', 'אמצעי פתיחה שהותקנו', '', 'chips'], ['orderNumber', 'מספר הזמנה'], ['project', 'פרויקט במסמך'],
   ['openingWidth', 'רוחב פתח (מ"מ)'], ['openingHeight', 'גובה פתח (מ"מ)'], ['controller', 'בקר', '', 'wide'],
   ['notes', 'הערות', '', 'textarea']
 ];
@@ -1604,10 +1604,6 @@ async function saveInstall() {
     fd.classList.toggle('invalid', !!bad);
     if (bad) missing.push(fd.querySelector('label').textContent);
   });
-  if (getInst('customer') && !findClient(getInst('customer')) && !getInst('siteAddress')) {
-    const f = document.querySelector('#installCard .field[data-key="siteAddress"]'); if (f) f.classList.add('invalid');
-    missing.push('כתובת האתר (לקוח חדש)');
-  }
   if (missing.length) { setMsg(st, '⚠ חסר: ' + missing.join(', '), 'err'); return; }
   if (installMode !== 'edit') door.registration = installMode === 'install' ? 'התקנה' : 'רישום דלת קיימת';
   const btn = document.getElementById('installSaveBtn');
