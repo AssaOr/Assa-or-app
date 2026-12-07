@@ -1161,7 +1161,7 @@ async function addPhotos(btn, camera) {
   for (const f of files) {
     if (list.length >= MAX_PHOTOS) { alert('אפשר עד ' + MAX_PHOTOS + ' תמונות לכל ' + (strip.closest('#installCard') ? 'התקנה' : 'דלת')); break; }
     try {
-      const blob = await shrinkImage(f, 1600, 0.85);
+      const blob = await shrinkImage(f, 1400, 0.78);
       list.push({ blob, url: URL.createObjectURL(blob), uploaded: null });
     } catch (e) { alert(e.message); }
   }
@@ -1183,25 +1183,42 @@ function clearPhotos(strip) { photosOf(strip).forEach(p => URL.revokeObjectURL(p
 
 // מעלה את כל התמונות של רשימת יעדים. מחזיר { ok, failed, folderUrl }
 // jobs: [{ strip, serial }] ; tag = מזהה ההעלאה (מס' תעודה או 'install:<serial>') כדי לא להעלות פעמיים
-async function uploadPhotos(jobs, meta, tag, onProgress) {
+// התמונה הראשונה עולה לבד (יוצרת את התיקייה), השאר במקביל — 3 בכל פעם.
+// opts.background: חוזר אחרי התמונה הראשונה, והשאר ממשיכות ברקע (res.rest = Promise לסיום)
+async function uploadPhotos(jobs, meta, tag, onProgress, opts) {
+  opts = opts || {};
   const all = [];
   jobs.forEach(j => photosOf(j.strip).forEach(ph => all.push({ ph, serial: j.serial, strip: j.strip })));
-  let ok = 0, failed = 0, folderUrl = '', n = 0;
-  for (const it of all) {
-    n++;
-    if (it.ph.uploaded && it.ph.uploaded.tag === tag) { ok++; folderUrl = folderUrl || it.ph.uploaded.folderUrl; continue; }
-    if (onProgress) onProgress(n, all.length);
+  const res = { ok: 0, failed: 0, total: all.length, folderUrl: '' };
+  const todo = [];
+  all.forEach((it, i) => {
+    if (it.ph.uploaded && it.ph.uploaded.tag === tag) { res.ok++; res.folderUrl = res.folderUrl || it.ph.uploaded.folderUrl; }
+    else todo.push([it, i + 1]);
+  });
+  const one = async ([it, n]) => {
     try {
       const r = await sheetsPost(Object.assign({ action: 'uploadPhoto', serial: it.serial, idx: String(n), mimeType: 'image/jpeg',
         fileBase64: await blobToBase64(it.ph.blob) }, meta));
       if (!r || r.error || !r.url) throw new Error((r && r.error) || 'אין חיבור');
       it.ph.uploaded = { tag, url: r.url, folderUrl: r.folderUrl };
-      folderUrl = folderUrl || r.folderUrl; ok++;
-    } catch (e) { console.log('photo upload failed', e); failed++; }
-  }
-  jobs.forEach(j => renderPhotos(j.strip));
-  return { ok, failed, total: all.length, folderUrl };
+      res.folderUrl = res.folderUrl || r.folderUrl; res.ok++;
+    } catch (e) { console.log('photo upload failed', e); res.failed++; }
+    if (onProgress) onProgress(res.ok + res.failed, res.total);
+  };
+  if (onProgress && todo.length) onProgress(res.ok, res.total);
+  if (todo.length) await one(todo.shift());
+  const rest = (async () => {
+    await Promise.all([0, 1, 2].map(async () => { while (todo.length) await one(todo.shift()); }));
+    jobs.forEach(j => renderPhotos(j.strip));
+    return res;
+  })();
+  if (opts.background && res.folderUrl) { res.rest = rest; return res; }
+  await rest;
+  return res;
 }
+// העלאות רקע פעילות — מזהירים לפני סגירת האפליקציה
+let bgUploads = 0;
+window.addEventListener('beforeunload', e => { if (bgUploads > 0) { e.preventDefault(); e.returnValue = ''; } });
 function driveThumb(id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w240'; }
 function photosHtml(list) {
   if (!list || !list.length) return '';
@@ -2399,11 +2416,21 @@ async function sendReport() {
       .filter(j => photosOf(j.strip).length);
     lastPhotosFolderUrl = '';
     let photoWarn = '';
+    let photoBg = document.getElementById('photoBgStatus');
+    if (!photoBg) { photoBg = document.createElement('div'); photoBg.id = 'photoBgStatus'; photoBg.style.cssText = 'font-size:13px;color:var(--muted);text-align:center;margin-top:6px;'; document.getElementById('statusBox').after(photoBg); }
+    photoBg.textContent = '';
     if (photoJobs.length) {
+      document.getElementById('statusBox').textContent = 'מעלה תמונות...';
+      const docForPhotos = currentDocNum;
+      const showBg = (i, n) => { photoBg.textContent = (i < n ? '📷 תמונות עולות ברקע ' + i + '/' + n + ' — אל תסגור את האפליקציה' : '📷 ✓ כל ' + n + ' התמונות עלו') + ' (דוח ' + docForPhotos + ')'; };
       const up = await uploadPhotos(photoJobs, { kind: 'report', docNum: currentDocNum, customer: clientForPhotos }, 'doc:' + currentDocNum,
-        (i, n) => { document.getElementById('statusBox').textContent = 'מעלה תמונות ' + i + '/' + n + '...'; });
+        showBg, { background: true });
       lastPhotosFolderUrl = safeUrl(up.folderUrl);
-      if (up.failed) photoWarn = ' · ⚠ ' + up.failed + ' תמונות לא עלו';
+      if (up.rest) {
+        bgUploads++;
+        up.rest.then(r => { if (r.failed) photoBg.textContent = '⚠ ' + r.failed + ' מתוך ' + r.total + ' תמונות לא עלו (דוח ' + docForPhotos + ') — בדוק חיבור'; })
+          .finally(() => { bgUploads--; });
+      } else if (up.failed) photoWarn = ' · ⚠ ' + up.failed + ' תמונות לא עלו';
     }
 
     document.getElementById('statusBox').textContent = 'בונה PDF...';
