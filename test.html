@@ -2260,8 +2260,8 @@ function newPendingId() {
   return 'P' + String(d.getFullYear()).slice(-2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + r;
 }
 function signLink(id, token) {
-  return /^[A-Z0-9-]+$/.test(id) && /^[A-Za-z0-9]+$/.test(token) ? SIGN_URL + '?' + id + '.' + token
-    : SIGN_URL + '?r=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token);
+  if (/^[A-Za-z0-9]{12}$/.test(token)) return 'https://assaor.github.io/Assa-or-app/s/?' + token; // קישור קצר
+  return SIGN_URL + '?r=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token);
 }
 function shortDrive(u) { return String(u || '').replace(/\/view\?usp=\w+$/, '/view'); }
 function waPhone(phone) {
