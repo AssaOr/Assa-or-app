@@ -1873,6 +1873,7 @@ async function openFromQrLink(sn) {
   else if (m === 'install') goScan('install');
   else if (m === 'scan') goScan('');
   else if (m === 'report') setView('report');
+  else if (m === 'pending') openPending();
   if (!PUBLIC_VISIT) setTimeout(refreshPendingBadge, 1500);
 })();
 
