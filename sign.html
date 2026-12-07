@@ -62,7 +62,9 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyFkfqhHrbUU2rNQdmR2S0QJaWOff2TKCQ4GoblQWD2wQ_y7OMRbnsSeRgt-urmQp1d/exec';
 const qs = new URLSearchParams(location.search);
-const REQ = { id: qs.get('r') || '', t: qs.get('t') || '' };
+// קישור קצר: sign.html?P261207-ABCD.xYz123abc456  (ישן: ?r=...&t=...)
+const shortK = /^\?([A-Z0-9-]+)\.([A-Za-z0-9]+)$/.exec(location.search);
+const REQ = shortK ? { id: shortK[1], t: shortK[2] } : { id: qs.get('r') || '', t: qs.get('t') || '' };
 const app = document.getElementById('app');
 
 async function api(params) {
@@ -153,8 +155,9 @@ async function buildSignedPdf(docNum, signer) {
   // קישור לחיץ לתמונות (אם יש)
   let linkBox = null, linkUrl = '';
   const linkEl = T.querySelector('#pdf-photos-link');
-  if (linkEl && linkEl.offsetParent && /^https:\/\//.test(linkEl.textContent.trim())) {
-    linkUrl = linkEl.textContent.trim();
+  const lu = linkEl && ((linkEl.getAttribute('data-url') || '').trim() || linkEl.textContent.trim());
+  if (linkEl && linkEl.offsetParent && /^https:\/\//.test(lu)) {
+    linkUrl = lu;
     const t = T.getBoundingClientRect(), r = linkEl.getBoundingClientRect(), k = 210 / t.width;
     linkBox = { x: (r.left - t.left) * k, y: (r.top - t.top) * k, w: r.width * k, h: r.height * k };
   }
