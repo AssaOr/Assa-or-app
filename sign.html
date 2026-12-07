@@ -64,7 +64,8 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyFkfqhHrbUU2rNQdmR2
 const qs = new URLSearchParams(location.search);
 // קישור קצר: sign.html?P261207-ABCD.xYz123abc456  (ישן: ?r=...&t=...)
 const shortK = /^\?([A-Z0-9-]+)\.([A-Za-z0-9]+)$/.exec(location.search);
-const REQ = shortK ? { id: shortK[1], t: shortK[2] } : { id: qs.get('r') || '', t: qs.get('t') || '' };
+const tokOnly = /^\?([A-Za-z0-9]{12,})$/.exec(location.search);   // הכי קצר: s/?<טוקן>
+const REQ = shortK ? { id: shortK[1], t: shortK[2] } : tokOnly ? { id: '', t: tokOnly[1] } : { id: qs.get('r') || '', t: qs.get('t') || '' };
 const app = document.getElementById('app');
 
 async function api(params) {
@@ -198,7 +199,7 @@ async function submitSign() {
 }
 
 (async function init() {
-  if (!REQ.id || !REQ.t) { screenMsg('⚠️', 'הקישור לא תקין', 'בקש/י מהטכנאי לשלוח שוב את הקישור.'); return; }
+  if (!REQ.t) { screenMsg('⚠️', 'הקישור לא תקין', 'בקש/י מהטכנאי לשלוח שוב את הקישור.'); return; }
   try {
     const d = await api({ action: 'getSignRequest' });
     if (d.error) { screenMsg('⚠️', d.error, 'בקש/י מהטכנאי לשלוח שוב את הקישור.'); return; }
