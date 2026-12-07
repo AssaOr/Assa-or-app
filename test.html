@@ -2229,6 +2229,7 @@ function collectReportParams(docNum) {
   }));
   return {
     docNum: docNum,
+    src: /test\.html/.test(location.pathname) ? 'test' : 'app', // מקור: דף בדיקה / אפליקציה
     techName: localStorage.getItem('assaor_tech_name') || '',
     date: document.getElementById('dateField').value,
     startTime: document.getElementById('startTime').value,
