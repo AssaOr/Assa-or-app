@@ -2075,7 +2075,9 @@ function fillPdfFields() {
   const photoTotal = doors.reduce((a, d) => a + (d.photoCount || 0), 0);
   document.getElementById('pdf-photos-block').style.display = photoTotal ? 'block' : 'none';
   document.getElementById('pdf-photos-count').textContent = photoTotal;
-  document.getElementById('pdf-photos-link').textContent = lastPhotosFolderUrl || 'הקישור יתווסף בשליחת הדוח';
+  const phLink = document.getElementById('pdf-photos-link');
+  phLink.textContent = lastPhotosFolderUrl ? 'לחץ כאן לצפייה בתמונות' : 'הקישור יתווסף בשליחת הדוח';
+  phLink.setAttribute('data-url', lastPhotosFolderUrl || '');
 
   // חיובים כלליים
   const general = readPartRows(document.getElementById('tableBody'));
@@ -2183,7 +2185,7 @@ let lastPhotosFolderUrl = '';
 function sendWhatsApp() {
   if (!lastPdfUrl) { alert('הקישור עדיין לא מוכן (הדוח לא נשמר בדרייב). השתמש ב"שמור עותק בטלפון".'); return; }
   const client = document.getElementById('clientName').value.trim();
-  const msg = 'דוח שירות אסא-אור מס\' ' + currentDocNum + (client ? '\nלקוח: ' + client : '') + '\n' + lastPdfUrl;
+  const msg = 'תעודת שירות ' + currentDocNum + (client ? ' עבור ' + client : '') + ' מאסא-אור — לצפייה כאן:\n' + shortDrive(lastPdfUrl);
   window.location.href = 'https://wa.me/?text=' + encodeURIComponent(msg);
 }
 
@@ -2248,15 +2250,19 @@ function newPendingId() {
   const rnd = crypto.getRandomValues(new Uint8Array(4)); rnd.forEach(b => r += abc[b % abc.length]);
   return 'P' + String(d.getFullYear()).slice(-2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + r;
 }
-function signLink(id, token) { return SIGN_URL + '?r=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token); }
+function signLink(id, token) {
+  return /^[A-Z0-9-]+$/.test(id) && /^[A-Za-z0-9]+$/.test(token) ? SIGN_URL + '?' + id + '.' + token
+    : SIGN_URL + '?r=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token);
+}
+function shortDrive(u) { return String(u || '').replace(/\/view\?usp=\w+$/, '/view'); }
 function waPhone(phone) {
   let d = String(phone || '').replace(/\D/g, '');
   if (/^0\d{8,9}$/.test(d)) d = '972' + d.slice(1);
   return /^972\d{8,9}$/.test(d) ? d : '';
 }
 function openSignWhatsApp(link, client, visitDate, phone) {
-  const msg = 'שלום' + (client ? ' ' + client : '') + ',\nמצורפת תעודת שירות מאסא-אור' + (visitDate ? ' מביקור ב-' + fmtDateIL(visitDate) : '') +
-    '.\nאפשר לעבור עליה ולחתום כאן:\n' + link;
+  const msg = 'תעודת שירות מאסא-אור' + (client ? ' עבור ' + client : '') + (visitDate ? ' (ביקור ' + fmtDateIL(visitDate) + ')' : '') +
+    ' ממתינה לחתימתך כאן:\n' + link;
   const ph = waPhone(phone);
   window.location.href = 'https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(msg);
 }
