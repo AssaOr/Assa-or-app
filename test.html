@@ -2414,7 +2414,7 @@ async function sendReport() {
   document.getElementById('statusBox').textContent = 'מנפיק מספר תעודה...';
   try {
     // שלב 1: הנפק מספר תעודה אמיתי — פעם אחת בלבד, רק כאן
-    const docRes = await sheetsGet('getNextDocNum');
+    const docRes = await sheetsGet('getNextDocNum' + (/test\.html/.test(location.pathname) ? '&src=test' : '')); // דף בדיקה: מספור T נפרד
     let usedFallback = false;
     if (docRes && docRes.docNum) {
       currentDocNum = docRes.docNum;
