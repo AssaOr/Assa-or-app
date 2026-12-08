@@ -1,5 +1,5 @@
 {
-  "name": "אסא-אור | דוח שירות",
+  "name": "אסא-אור | שירות והתקנות",
   "short_name": "אסא-אור",
   "start_url": "./index.html",
   "scope": "./",
@@ -15,6 +15,41 @@
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "דוח שירות",
+      "short_name": "דוח שירות",
+      "url": "./index.html?mode=report",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "התקנה חדשה",
+      "short_name": "התקנה",
+      "url": "./index.html?mode=install",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "סרוק דלת",
+      "short_name": "סריקה",
+      "url": "./index.html?mode=scan",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
