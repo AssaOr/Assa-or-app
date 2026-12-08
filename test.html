@@ -127,7 +127,11 @@
   @media (max-width: 380px) { .inst-grid { grid-template-columns: 1fr; } }
 
   /* Sig */
-  .sig-area { position: relative; border: 2px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--white); touch-action: none; }
+  .sig-area { position: relative; border: 2px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--white); touch-action: pan-y; }
+  /* נעול כברירת מחדל: גלילה עוברת בלי לצייר. לחיצה פותחת לחתימה */
+  .sig-area.active { touch-action: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(31,59,110,.15); }
+  .sig-lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(245,247,251,.85); color: var(--navy); font-weight: 700; font-size: 15px; cursor: pointer; }
+  .sig-area.active .sig-lock { display: none; }
   #sigCanvas { display: block; width: 100%; height: 140px; cursor: crosshair; }
   .sig-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 13px; color: #ccc; pointer-events: none; }
   .sig-clear { position: absolute; top: 8px; left: 8px; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 11px; color: var(--muted); cursor: pointer; }
@@ -447,6 +451,7 @@
   <div class="sig-area">
     <canvas id="sigCanvas"></canvas>
     <div class="sig-label" id="sigLabel">חתום כאן</div>
+    <div class="sig-lock" onclick="sigActivate()">✍️ לחץ כדי לחתום</div>
     <button class="sig-clear" onclick="clearSig()">נקה</button>
   </div>
 </div>
@@ -1993,7 +1998,13 @@ function getPos(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
+// אזור החתימה נעול עד לחיצה — כך גלילה באצבע לא מציירת קווים
+function sigActivate() { canvas.parentElement.classList.add('active'); }
+function sigLock() { canvas.parentElement.classList.remove('active'); signing = false; }
+document.addEventListener('touchstart', e => { if (!canvas.parentElement.contains(e.target)) sigLock(); }, { passive: true });
+document.addEventListener('mousedown', e => { if (!canvas.parentElement.contains(e.target)) sigLock(); });
 function startSign(e) {
+  if (!canvas.parentElement.classList.contains('active')) return;
   signing = true;
   hasSig = true;
   document.getElementById('sigLabel').style.display = 'none';
@@ -2024,8 +2035,8 @@ canvas.addEventListener('mousedown', startSign);
 canvas.addEventListener('mousemove', moveSign);
 canvas.addEventListener('mouseup', stopSign);
 canvas.addEventListener('mouseleave', stopSign);
-canvas.addEventListener('touchstart', startSign);
-canvas.addEventListener('touchmove', moveSign);
+canvas.addEventListener('touchstart', startSign, { passive: false });
+canvas.addEventListener('touchmove', moveSign, { passive: false });
 canvas.addEventListener('touchend', stopSign);
 
 // טעינה ראשונית של הגדרות עמוד וטכנאי

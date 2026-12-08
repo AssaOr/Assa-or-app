@@ -22,7 +22,11 @@
   .preview-wrap .scaler { transform-origin: top right; width: 794px; }
   label.f { display: block; font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
   input[type=text] { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 16px; font-family: inherit; }
-  .sig-box { border: 1.5px dashed var(--border); border-radius: 8px; background: #fafbfd; position: relative; touch-action: none; }
+  .sig-box { border: 1.5px dashed var(--border); border-radius: 8px; background: #fafbfd; position: relative; touch-action: pan-y; }
+  /* נעול כברירת מחדל: גלילה עוברת בלי לצייר. לחיצה פותחת לחתימה */
+  .sig-box.active { touch-action: none; border-style: solid; border-color: var(--navy); background: #fff; }
+  .sig-lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(245,247,251,.9); color: var(--navy); font-weight: 700; font-size: 16px; cursor: pointer; border-radius: 8px; }
+  .sig-box.active .sig-lock { display: none; }
   #sig { display: block; width: 100%; height: 160px; }
   .sig-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #b5bdcc; font-size: 15px; pointer-events: none; }
   .row { display: flex; gap: 10px; margin-top: 12px; }
@@ -103,7 +107,10 @@ function setupSig() {
   };
   fit(); window.addEventListener('resize', fit);
   const pos = e => { const r = sig.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return [p.clientX - r.left, p.clientY - r.top]; };
-  const start = e => { e.preventDefault(); drawing = true; const [x, y] = pos(e); sctx.beginPath(); sctx.moveTo(x, y); };
+  const box = sig.parentElement;
+  const lock = e => { if (!box.contains(e.target)) { box.classList.remove('active'); drawing = false; } };
+  document.addEventListener('touchstart', lock, { passive: true }); document.addEventListener('mousedown', lock);
+  const start = e => { if (!box.classList.contains('active')) return; e.preventDefault(); drawing = true; const [x, y] = pos(e); sctx.beginPath(); sctx.moveTo(x, y); };
   const move = e => { if (!drawing) return; e.preventDefault(); const [x, y] = pos(e); sctx.lineTo(x, y); sctx.stroke(); if (!hasSig) { hasSig = true; document.querySelector('.sig-hint').style.display = 'none'; } };
   const end = () => { drawing = false; };
   sig.addEventListener('mousedown', start); sig.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
@@ -125,7 +132,7 @@ function screenSign(data) {
     '<div class="card intro">שלום, זו תעודת שירות מ<b>אסא-אור טכנולוגיות</b> עבור <b class="c"></b> מביקור ב-<b class="v"></b>.<br>אנא עבור/י על הפרטים, ובסוף חתום/י באצבע.</div>' +
     '<div class="card"><div class="preview-wrap"><div class="scaler pdfT"></div></div></div>' +
     '<div class="card"><label class="f" for="signer">שם החותם</label><input type="text" id="signer" autocomplete="name" placeholder="שם מלא">' +
-    '<label class="f" style="margin-top:14px">חתימה</label><div class="sig-box"><canvas id="sig"></canvas><div class="sig-hint">חתום/י כאן באצבע</div></div>' +
+    '<label class="f" style="margin-top:14px">חתימה</label><div class="sig-box"><canvas id="sig"></canvas><div class="sig-hint">חתום/י כאן באצבע</div><div class="sig-lock" onclick="this.parentElement.classList.add(\'active\')">✍️ לחץ/י כאן כדי לחתום</div></div>' +
     '<div class="row"><button type="button" class="btn btn-light" onclick="clearSig()">נקה</button><button type="button" class="btn btn-primary" id="goBtn" onclick="submitSign()">✍️ אשר וחתום</button></div>' +
     '<div class="msg" id="msg"></div><div class="small">בלחיצה על "אשר וחתום" אני מאשר/ת שקיבלתי את השירות והסחורה במצב תקין, כמפורט בתעודה.</div></div>';
   app.querySelector('.c').textContent = data.clientName || '';
