@@ -455,6 +455,7 @@
   <div id="sharePanel" style="display:none;margin-top:10px;flex-direction:column;gap:8px">
     <button class="btn btn-primary" id="waBtn" style="width:100%;background:#25D366" onclick="sendWhatsApp()">💬 שלח בוואטסאפ</button>
     <a href="#" onclick="downloadLast();return false" style="text-align:center;font-size:13px;color:#666">💾 שמור עותק בטלפון</a>
+    <button class="btn btn-secondary" style="width:100%" onclick="newReport()">📝 דוח חדש</button>
   </div></div>
 
 <div class="btn-row">
@@ -2348,6 +2349,11 @@ function fmtDateIL(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2}
 let lastSignRequest = null;
 
 async function sendForSignature() {
+  if (sendBusy) return;
+  sendBusy = true; setSendButtons(true);
+  try { await sendForSignatureInner(); } finally { sendBusy = false; setSendButtons(false); }
+}
+async function sendForSignatureInner() {
   document.getElementById('sharePanel').style.display = 'none';
   const sb = document.getElementById('statusBox');
   const doorErr = validateDoors();
@@ -2465,17 +2471,39 @@ function pendingCard(it) {
   return d;
 }
 
+// הגנה מלחיצה כפולה: לא שולחים פעמיים במקביל, ולא מנפיקים מספר חדש לאותו דוח
+let sendBusy = false, issuedDocNum = '', savedDocNum = '', savedFormKey = '';
+function formKey() { try { const p = collectReportParams(''); delete p.docNum; return JSON.stringify(p); } catch (e) { return String(Date.now()); } }
+function setSendButtons(disabled) {
+  document.querySelectorAll('button[onclick="sendReport()"], button[onclick="sendForSignature()"]').forEach(b => { b.disabled = disabled; b.style.opacity = disabled ? '0.5' : ''; });
+}
+function newReport() { location.href = location.pathname + '?mode=report'; }
 async function sendReport() {
+  if (sendBusy) return;
+  if (savedDocNum) {
+    if (formKey() === savedFormKey) {
+      document.getElementById('statusBox').textContent = '✓ התעודה כבר נשמרה — מס\' ' + savedDocNum + '. לדוח נוסף לחץ "📝 דוח חדש".';
+      document.getElementById('sharePanel').style.display = 'flex';
+      return;
+    }
+    if (!confirm('תעודה ' + savedDocNum + ' כבר נשמרה מהטופס הזה.\nלהוציא תעודה נוספת עם מספר חדש?')) return;
+    issuedDocNum = ''; savedDocNum = '';
+  }
+  sendBusy = true; setSendButtons(true);
+  try { await sendReportInner(); } finally { sendBusy = false; setSendButtons(false); }
+}
+async function sendReportInner() {
   document.getElementById('sharePanel').style.display = 'none';
   // בדיקת דלתות לפני הנפקת מספר תעודה
   const doorErr = validateDoors();
   if (doorErr) { document.getElementById('statusBox').textContent = '⚠ ' + doorErr; return; }
-  document.getElementById('statusBox').textContent = 'מנפיק מספר תעודה...';
+  document.getElementById('statusBox').textContent = issuedDocNum ? 'שולח שוב את ' + issuedDocNum + '...' : 'מנפיק מספר תעודה...';
   try {
-    // שלב 1: הנפק מספר תעודה אמיתי — פעם אחת בלבד, רק כאן
-    const docRes = await sheetsGet('getNextDocNum' + (/test\.html/.test(location.pathname) ? '&src=test' : '')); // דף בדיקה: מספור T נפרד
+    // שלב 1: הנפק מספר תעודה אמיתי — פעם אחת בלבד לטופס (בשליחה חוזרת אחרי תקלה — אותו מספר)
+    const docRes = issuedDocNum ? { docNum: issuedDocNum } : await sheetsGet('getNextDocNum' + (/test\.html/.test(location.pathname) ? '&src=test' : '')); // דף בדיקה: מספור T נפרד
     let usedFallback = false;
     if (docRes && docRes.docNum) {
+      issuedDocNum = docRes.docNum;
       currentDocNum = docRes.docNum;
     } else {
       usedFallback = true;
@@ -2555,6 +2583,7 @@ async function sendReport() {
     document.getElementById('waBtn').textContent = '💬 שלח בוואטסאפ';
     document.getElementById('sharePanel').style.display = 'flex';
     const savedOk = result && result.saved && result.saved.status === 'saved';
+    if (savedOk) { savedDocNum = currentDocNum; savedFormKey = formKey(); }
     if (!savedOk) {
       document.getElementById('statusBox').textContent = '⚠ הדוח מס\' ' + currentDocNum + ' לא נשמר בגיליון — בדוק חיבור';
     } else if (lastPdfUrl) {
