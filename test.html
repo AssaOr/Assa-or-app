@@ -2531,22 +2531,20 @@ async function sendReport() {
     lastPdf = { file, blob, filename };
     lastPdfUrl = '';
 
-    // שלב 5: ארכיון בדרייב + מייל + שמירה בגיליון — 
+    // שלב 5: ארכיון בדרייב + שמירה בגיליון — בקריאה אחת לשרת (archiveAndSave)
     const serverWork = (async () => {
+      const pdfBase64 = await blobToBase64(blob);
+      const one = await sheetsPost(Object.assign({ action: 'archiveAndSave' }, reportParams,
+        { docNum: currentDocNum, clientName: clientVal, pdfBase64: pdfBase64, filename: filename }));
+      if (one && !one.error) return { pdfUrl: one.pdfUrl || '', saved: one.saved, archiveError: one.archiveError };
+      // לא שולחים שוב אם התשובה פשוט לא הגיעה (אולי נשמר) — רק כששרת ישן לא מכיר את הפעולה
+      if (!one || !/Unknown action/.test(one.error || '')) return { pdfUrl: '', saved: null };
+      // שרת ישן — הדרך הקודמת בשתי קריאות
       let pdfUrl = '';
       try {
-        const pdfBase64 = await blobToBase64(blob);
-        const r = await sheetsPost({
-          action: 'sendReportEmail',
-          docNum: currentDocNum,
-          clientName: clientVal,
-          pdfBase64: pdfBase64,
-          filename: filename
-        });
+        const r = await sheetsPost({ action: 'sendReportEmail', docNum: currentDocNum, clientName: clientVal, pdfBase64: pdfBase64, filename: filename });
         if (r && r.pdfUrl) pdfUrl = r.pdfUrl;
-      } catch (mailErr) {
-        console.log('Archive/email failed', mailErr);
-      }
+      } catch (mailErr) { console.log('Archive failed', mailErr); }
       const saved = await sheetsPost(Object.assign({ action: 'saveReport' }, reportParams, { pdfUrl: pdfUrl }));
       return { pdfUrl, saved };
     })();
