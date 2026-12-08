@@ -373,7 +373,7 @@
   <div class="field-row">
     <div class="field"><label>שעת התחלה</label><input type="time" id="startTime"></div>
     <div class="field"><label>שעת סיום</label><input type="time" id="endTime"></div>
-    <div class="field computed"><label>סה"כ שעות</label><input type="text" id="totalHours" placeholder="0:00"></div>
+    <div class="field computed"><label class="req">סה"כ שעות</label><input type="text" id="totalHours" placeholder="0:00" oninput="this.closest('.field').classList.remove('invalid')"></div>
   </div>
   <div class="field-row">
     <div class="field">
@@ -395,8 +395,8 @@
       <input type="text" id="clientAddress" placeholder="עיר / כתובת לקוח" oninput="onAddressChange()">
     </div>
     <div class="field computed-km" style="flex:1;">
-      <label>ק"מ</label>
-      <input type="number" id="kmField" placeholder="הכנס ידנית או לחץ חשב">
+      <label class="req">ק"מ</label>
+      <input type="number" id="kmField" placeholder="הכנס ידנית או לחץ חשב" oninput="this.closest('.field').classList.remove('invalid')">
     </div>
     <button onclick="calcKmFromAddresses()" style="background:var(--pink);color:white;border:none;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;margin-bottom:1px;">חשב ק"מ</button>
     <button onclick="openMapPicker()" style="background:var(--navy);color:white;border:none;border-radius:8px;padding:10px 12px;font-size:16px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;margin-bottom:1px;" title="בחר נקודה על מפה">🗺️</button>
@@ -1080,7 +1080,7 @@ function collectDoors() {
   return Array.from(document.querySelectorAll('#doorsContainer .door-card')).map(c => ({
     serial: normSerial(c.querySelector('.door-serial').value),
     productType: (c.querySelector('.door-type').value || '').trim(),
-    noSerial: c.querySelector('.door-noserial').checked,
+    noSerial: c.querySelector('.door-noserial').checked || !normSerial(c.querySelector('.door-serial').value), // בלי מספר → מספר זמני
     tempSerial: c.dataset.tempSerial || '',
     location: c.querySelector('.door-location').value.trim(),
     fault: c.querySelector('.door-fault').value.trim(),
@@ -1092,7 +1092,21 @@ function collectDoors() {
 }
 
 // בדיקה לפני שליחה: לכל דלת מספר סידורי או סימון "אין מספר", ובלי כפילויות
+// שדות חובה בתעודת שירות: רק סה"כ שעות וק"מ
+function validateRequired() {
+  const h = document.getElementById('totalHours'), km = document.getElementById('kmField');
+  const hBad = !/[1-9]/.test(h.value || ''), kmBad = String(km.value).trim() === '';
+  h.closest('.field').classList.toggle('invalid', hBad);
+  km.closest('.field').classList.toggle('invalid', kmBad);
+  if (hBad || kmBad) {
+    (hBad ? h : km).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return 'חסר: ' + [hBad ? 'סה"כ שעות' : '', kmBad ? 'ק"מ' : ''].filter(Boolean).join(' ו') + '.';
+  }
+  return '';
+}
 function validateDoors() {
+  const reqErr = validateRequired();
+  if (reqErr) return reqErr;
   const cards = Array.from(document.querySelectorAll('#doorsContainer .door-card'));
   const seen = new Set();
   let firstBad = null, msg = '';
@@ -1101,8 +1115,7 @@ function validateDoors() {
     const s = normSerial(c.querySelector('.door-serial').value);
     const no = c.querySelector('.door-noserial').checked;
     let bad = false;
-    if (!s && !no) { bad = true; msg = msg || ('בדלת ' + (i + 1) + ' חסר מספר סידורי. הקלד מספר או סמן "אין מספר סידורי".'); }
-    else if (s && seen.has(s)) { bad = true; msg = msg || ('המספר ' + s + ' מופיע פעמיים בדוח.'); }
+    if (s && seen.has(s)) { bad = true; msg = msg || ('המספר ' + s + ' מופיע פעמיים בדוח.'); }
     if (s) seen.add(s);
     f.classList.toggle('invalid', bad);
     if (bad && !firstBad) firstBad = c;
@@ -2304,13 +2317,12 @@ async function sendForSignature() {
   const doorErr = validateDoors();
   if (doorErr) { sb.textContent = '⚠ ' + doorErr; return; }
   const client = document.getElementById('clientName').value.trim();
-  if (!client) { sb.textContent = '⚠ חסר שם לקוח'; return; }
   if (hasSig && !confirm('הלקוח כבר חתם על המסך. לשלוח בכל זאת לחתימה מרחוק? (החתימה שעל המסך לא תיכלל)')) return;
   const id = newPendingId();
   try {
     // דלתות בלי מספר סידורי: מספר זמני לפי המזהה — יוחלף במספר התעודה בחתימה
     document.querySelectorAll('#doorsContainer .door-card').forEach((c, i) => {
-      c.dataset.tempSerial = c.querySelector('.door-noserial').checked ? ('TMP-' + id + '-' + (i + 1)) : '';
+      c.dataset.tempSerial = (c.querySelector('.door-noserial').checked || !normSerial(c.querySelector('.door-serial').value)) ? ('TMP-' + id + '-' + (i + 1)) : '';
     });
     const photoJobs = Array.from(document.querySelectorAll('#doorsContainer .door-card'))
       .map(c => ({ strip: c.querySelector('.photo-strip'), serial: normSerial(c.querySelector('.door-serial').value) || c.dataset.tempSerial || '' }))
@@ -2442,7 +2454,7 @@ async function sendReport() {
 
     // מספר זמני לדלתות בלי מספר סידורי: TMP-<מס' תעודה>-<מס' דלת>
     document.querySelectorAll('#doorsContainer .door-card').forEach((c, i) => {
-      c.dataset.tempSerial = c.querySelector('.door-noserial').checked ? ('TMP-' + currentDocNum + '-' + (i + 1)) : '';
+      c.dataset.tempSerial = (c.querySelector('.door-noserial').checked || !normSerial(c.querySelector('.door-serial').value)) ? ('TMP-' + currentDocNum + '-' + (i + 1)) : '';
     });
 
     // תמונות: עולות לפני ה-PDF כדי שהקישור לתיקייה ייכנס לדוח
