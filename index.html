@@ -112,6 +112,8 @@
   .inst-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .inst-grid .wide { grid-column: 1 / -1; }
   .inst-grid .field input, .inst-grid .field textarea, .inst-grid .field select { font-size: 15px; }
+  #contactSelect { border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 15px; font-family: inherit; color: var(--text); background: var(--gray); width: 100%; }
+  #contactSelect + #contactName { margin-top: 6px; }
   .inst-grid .field select { border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: inherit; background: var(--gray); }
   .req::after { content: " *"; color: var(--pink); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -387,7 +389,7 @@
     </div>
   </div>
   <div class="field-row">
-    <div class="field"><label>איש קשר / המזמין</label><input type="text" id="contactName" placeholder="בחר או הקלד איש קשר חדש" list="contactList" autocomplete="off" oninput="onContactPicked()" onchange="onContactPicked()"><datalist id="contactList"></datalist></div>
+    <div class="field"><label>איש קשר / המזמין</label><select id="contactSelect" onchange="onContactSelect(this)" style="display:none"></select><input type="text" id="contactName" placeholder="שם איש הקשר" autocomplete="off" oninput="syncSigner()"></div>
     <div class="field"><label>טלפון</label><input type="tel" id="contactPhone" placeholder="050-0000000"></div>
   </div>
   
@@ -957,22 +959,35 @@ function fillClientFields(client){
   if(typeof client==='object'){
     document.getElementById('clientAddress').value = client.address||'';
     currentContacts = clientContacts(client);
-    document.getElementById('contactList').innerHTML = currentContacts.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.phone || '')}</option>`).join('');
-    const first = currentContacts[0] || { name: '', phone: '' };
-    document.getElementById('contactName').value  = currentContacts.length > 1 ? '' : first.name;
-    document.getElementById('contactPhone').value = currentContacts.length > 1 ? '' : first.phone;
-    if (currentContacts.length > 1) document.getElementById('contactName').placeholder = 'בחר: ' + currentContacts.map(c => c.name).join(' / ') + ' — או הקלד חדש';
+    buildContactSelect(currentContacts.length === 1 ? currentContacts[0].name : '');
+    const first = currentContacts.length === 1 ? currentContacts[0] : { name: '', phone: '' };
+    document.getElementById('contactName').value  = first.name;
+    document.getElementById('contactPhone').value = first.phone;
     syncSigner();
     onAddressChange();
   }
 }
-// בחירת איש קשר מהרשימה → הטלפון שלו מתמלא. שם חדש → הטלפון שמוקלד יישמר ללקוח בשליחת הדוח
-function onContactPicked() {
-  const n = document.getElementById('contactName').value.trim();
-  const c = currentContacts.find(x => x.name === n);
-  if (c && c.phone) document.getElementById('contactPhone').value = c.phone;
+// איש קשר: רשימה נפתחת כמו ביצרן — אנשי הקשר של הלקוח + "איש קשר חדש". חדש → שדה שם, והטלפון שמוקלד יישמר ללקוח בשליחת הדוח
+function buildContactSelect(selected) {
+  const sel = document.getElementById('contactSelect'), inp = document.getElementById('contactName');
+  if (!currentContacts.length) { sel.style.display = 'none'; inp.style.display = ''; return; }
+  sel.innerHTML = '<option value="">בחר איש קשר...</option>' +
+    currentContacts.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.name)}${c.phone ? ' · ' + escHtml(c.phone) : ''}</option>`).join('') +
+    '<option value="__new">➕ איש קשר חדש...</option>';
+  sel.value = selected || '';
+  sel.style.display = ''; inp.style.display = 'none';
+}
+function onContactSelect(sel) {
+  const inp = document.getElementById('contactName'), ph = document.getElementById('contactPhone');
+  if (sel.value === '__new') {
+    inp.value = ''; ph.value = ''; inp.style.display = ''; inp.placeholder = 'שם איש הקשר החדש'; inp.focus();
+  } else {
+    const c = currentContacts.find(x => x.name === sel.value);
+    inp.value = c ? c.name : ''; ph.value = c ? c.phone || '' : ''; inp.style.display = 'none';
+  }
   syncSigner();
 }
+function resetContactPicker() { currentContacts = []; buildContactSelect(''); }
 // שם החותם = איש הקשר, אלא אם הטכנאי כתב שם אחר
 function syncSigner() {
   const s = document.getElementById('signerName');
@@ -981,6 +996,7 @@ function syncSigner() {
 
 function filterClients(val){
   const dd=document.getElementById('clientDropdown');
+  if (currentContacts.length && !allClients.some(c => (typeof c === 'object' ? c.name : c) === val)) resetContactPicker();
   const names=getClientNames();
   const filtered=allClients.filter(c=>{
     const n=typeof c==='object'?c.name:c;
