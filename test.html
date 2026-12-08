@@ -459,6 +459,7 @@
     <div class="sig-lock" onclick="sigActivate()">✍️ לחץ כדי לחתום</div>
     <button class="sig-clear" onclick="clearSig()">נקה</button>
   </div>
+  <div class="field" style="margin-top:10px"><label>שם החותם</label><input type="text" id="signerName" placeholder="ברירת מחדל: איש הקשר" autocomplete="off" oninput="this.dataset.manual = this.value.trim() ? '1' : ''"></div>
 </div>
 
 <div class="card"><div class="status-box" id="statusBox">מוכן לשליחה</div>
@@ -963,6 +964,7 @@ function fillClientFields(client){
     document.getElementById('contactName').value  = currentContacts.length > 1 ? '' : first.name;
     document.getElementById('contactPhone').value = currentContacts.length > 1 ? '' : first.phone;
     if (currentContacts.length > 1) document.getElementById('contactName').placeholder = 'בחר: ' + currentContacts.map(c => c.name).join(' / ') + ' — או הקלד חדש';
+    syncSigner();
     onAddressChange();
   }
 }
@@ -971,6 +973,12 @@ function onContactPicked() {
   const n = document.getElementById('contactName').value.trim();
   const c = currentContacts.find(x => x.name === n);
   if (c && c.phone) document.getElementById('contactPhone').value = c.phone;
+  syncSigner();
+}
+// שם החותם = איש הקשר, אלא אם הטכנאי כתב שם אחר
+function syncSigner() {
+  const s = document.getElementById('signerName');
+  if (s && !s.dataset.manual) s.value = document.getElementById('contactName').value.trim();
 }
 
 function filterClients(val){
@@ -2308,9 +2316,14 @@ function fillPdfFields() {
   if (hasSig) {
     document.getElementById('pdf-sig').src = canvas.toDataURL('image/png');
     document.getElementById('pdf-sig').style.display = 'block';
+    const who = (document.getElementById('signerName').value || document.getElementById('contactName').value).trim();
+    const now = new Date();
+    const when = now.toLocaleDateString('he-IL') + ' ' + now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('pdf-sig-label').textContent = 'חתימת הלקוח' + (who ? ' — ' + who : '') + ' · נחתם במקום ' + when;
   } else {
     document.getElementById('pdf-sig').src = '';
     document.getElementById('pdf-sig').style.display = 'none';
+    document.getElementById('pdf-sig-label').textContent = 'חתימת הלקוח';
   }
 }
 async function buildPDF() {
