@@ -236,6 +236,14 @@
   #qrLabelModal { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; }
   #qrLabelModal[hidden] { display: none; }
   #waModal[hidden] { display: none !important; }
+  #camOverlay { position: fixed; inset: 0; background: #000; z-index: 5500; display: flex; flex-direction: column; }
+  #camOverlay[hidden] { display: none; }
+  #camOverlay video { flex: 1; width: 100%; object-fit: cover; background: #000; }
+  #camOverlay .qr-hint { position: absolute; top: 18px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 700; text-shadow: 0 1px 3px #000; }
+  #camOverlay .qr-bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #111; }
+  #camOverlay .qr-bar button { padding: 13px; border-radius: 10px; border: none; font-size: 16px; font-weight: 700; }
+  #camOverlay #camShootBtn { background: #e6007e; color: #fff; }
+  #camOverlay .qr-cancel { background: #333; color: #fff; }
   #qrLabelModal .box { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 360px; text-align: center; }
   #qrLabelModal canvas { width: 100%; max-width: 280px; height: auto; border: 1px solid var(--border); border-radius: 8px; }
   #qrLabelModal .row { display: flex; gap: 8px; margin-top: 12px; }
@@ -342,7 +350,7 @@
 <div class="card" id="installCard" style="display:none;">
   <div class="card-title" id="installTitle">התקנה חדשה</div>
   <div class="install-doc" id="installDocBox">
-    <button type="button" class="scan-cam doc" onclick="document.getElementById('installDocInput').click()">📄 סרוק מסמך יצרן</button>
+    <button type="button" class="scan-cam doc" onclick="getImageFile('צלם את מסמך היצרן, או בחר מהגלריה / קובץ PDF', 'image/*,application/pdf').then(scanInstallDoc)">📄 סרוק מסמך יצרן</button>
     <input type="file" id="installDocInput" accept="image/*,application/pdf" hidden onchange="scanInstallDoc(this.files[0])">
     <div class="scan-status" id="installDocStatus">צילום או PDF של מסמך ההזמנה/השרטוט. השדות יתמלאו לבד.</div>
   </div>
@@ -381,7 +389,7 @@
     </div>
   </div>
   <div class="field-row">
-    <div class="field"><label>איש קשר / המזמין</label><input type="text" id="contactName" placeholder="שם איש קשר"></div>
+    <div class="field"><label>איש קשר / המזמין</label><input type="text" id="contactName" placeholder="בחר או הקלד איש קשר חדש" list="contactList" autocomplete="off" oninput="onContactPicked()" onchange="onContactPicked()"><datalist id="contactList"></datalist></div>
     <div class="field"><label>טלפון</label><input type="tel" id="contactPhone" placeholder="050-0000000"></div>
   </div>
   
@@ -477,6 +485,15 @@
     <div class="qr-bar">
       <button type="button" class="qr-ocr" onclick="scannerToOcr()">📸 אין QR — צלם לייבל יצרן</button>
       <button type="button" class="qr-cancel" onclick="closeScanner(true)">ביטול / הקלדה ידנית</button>
+    </div>
+  </div>
+  <div id="camOverlay" hidden>
+    <video id="camVideo" playsinline muted></video>
+    <div class="qr-hint" id="camHint">כוון את המצלמה ולחץ צלם</div>
+    <div class="qr-bar">
+      <button type="button" class="qr-ocr" id="camShootBtn" onclick="camShoot()">📸 צלם</button>
+      <button type="button" class="qr-cancel" id="camGalleryBtn" onclick="camGallery()">🖼 מהגלריה / קובץ</button>
+      <button type="button" class="qr-cancel" onclick="camClose(null)">ביטול</button>
     </div>
   </div>
   <div id="waModal" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:6000;display:flex;align-items:center;justify-content:center;padding:20px;">
@@ -918,6 +935,7 @@ async function loadAll() {
   if (data && data.clients && data.parts) {
     allClients = data.clients; allParts = data.parts;
     _cacheSet('clients', allClients); _cacheSet('parts', allParts);
+    if (Array.isArray(data.catalog)) { doorCatalog = data.catalog; _cacheSet('catalog', doorCatalog); }
     if (data.pending) { pendingItems = data.pending; pendingFetchedAt = Date.now(); renderPendingBadge(); }
     _showLists(false);
   } else if (data && data.error === 'Unknown action: bootstrap') { loadClients(); loadParts(); } // שרת ישן
@@ -927,13 +945,32 @@ async function loadAll() {
 
 function getClientNames(){return allClients.map(c=>typeof c==='object'?c.name:c);}
 
+// אנשי קשר של לקוח: מהשרת (contacts) או מפירוק השדות (כמה שמות/טלפונים בשורות נפרדות)
+function clientContacts(client) {
+  if (!client || typeof client !== 'object') return [];
+  if (Array.isArray(client.contacts) && client.contacts.length) return client.contacts;
+  const names = String(client.contact || '').split(/\n|;/).map(s => s.trim());
+  const phones = String(client.phone || '').split(/\n|;/).map(s => s.trim());
+  return names.map((n, i) => ({ name: n, phone: phones[i] || '' })).filter(c => c.name);
+}
+let currentContacts = [];
 function fillClientFields(client){
   if(typeof client==='object'){
     document.getElementById('clientAddress').value = client.address||'';
-    document.getElementById('contactName').value   = client.contact||'';
-    document.getElementById('contactPhone').value  = client.phone||'';
+    currentContacts = clientContacts(client);
+    document.getElementById('contactList').innerHTML = currentContacts.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.phone || '')}</option>`).join('');
+    const first = currentContacts[0] || { name: '', phone: '' };
+    document.getElementById('contactName').value  = currentContacts.length > 1 ? '' : first.name;
+    document.getElementById('contactPhone').value = currentContacts.length > 1 ? '' : first.phone;
+    if (currentContacts.length > 1) document.getElementById('contactName').placeholder = 'בחר: ' + currentContacts.map(c => c.name).join(' / ') + ' — או הקלד חדש';
     onAddressChange();
   }
+}
+// בחירת איש קשר מהרשימה → הטלפון שלו מתמלא. שם חדש → הטלפון שמוקלד יישמר ללקוח בשליחת הדוח
+function onContactPicked() {
+  const n = document.getElementById('contactName').value.trim();
+  const c = currentContacts.find(x => x.name === n);
+  if (c && c.phone) document.getElementById('contactPhone').value = c.phone;
 }
 
 function filterClients(val){
@@ -1292,7 +1329,7 @@ let lastLabelParsed = null;
 async function scanLabelInto(target, after) {
   const inp = typeof target === 'string' ? document.getElementById(target) : target;
   const st = inp.id === 'scanSerial' ? document.getElementById('scanStatus') : inp.closest('.field').querySelector('.serial-hint');
-  const file = await pickFile('image/*', true);
+  const file = await getImageFile('כוון ללייבל היצרן ולחץ צלם', 'image/*');
   if (!file) return;
   setMsg(st, 'מזהה לייבל... (כמה שניות)');
   try {
@@ -1568,13 +1605,47 @@ function fieldHtml(f) {
   const lab = `<label class="${required ? 'req' : ''}">${escHtml(label)}</label>`;
   const wide = (type === 'wide' || type === 'chips' || type === 'textarea') ? ' wide' : '';
   let ctl;
-  if (type === 'select') ctl = `<select id="inst_${key}"><option value=""></option><option>BMP</option><option>OCM</option><option>אחר</option></select>`;
+  if (type === 'select' && key === 'manufacturer') ctl = `<select id="inst_${key}" onchange="onManufacturerChange(this)"><option value=""></option>${catalogManufacturers().map(m => `<option>${escHtml(m)}</option>`).join('')}<option value="__new">➕ יצרן חדש...</option></select>`;
+  else if (key === 'model') ctl = `<input type="text" id="inst_model" list="modelList" autocomplete="off" placeholder="בחר מהרשימה או הקלד דגם חדש"><datalist id="modelList"></datalist>`;
+  else if (type === 'select') ctl = `<select id="inst_${key}"><option value=""></option><option>BMP</option><option>OCM</option><option>אחר</option></select>`;
   else if (type === 'date') ctl = `<input type="date" id="inst_${key}">`;
   else if (type === 'textarea') ctl = `<textarea id="inst_${key}" rows="2"></textarea>`;
   else if (type === 'chips') ctl = `<div class="chips" id="inst_${key}">` + OPENING_DEVICES.map(o => `<label><input type="checkbox" value="${escHtml(o)}"> ${escHtml(o)}</label>`).join('') + '</div>';
   else if (type === 'client') ctl = `<input type="text" id="inst_${key}" placeholder="הקלד שם לקוח..." autocomplete="off" oninput="filterInstClients()" onfocus="filterInstClients()"><div class="autocomplete-list" id="instClientDropdown" style="display:none;"></div><div class="serial-hint" id="instClientHint"></div>`;
   else ctl = `<input type="text" id="inst_${key}" autocomplete="off"${key === 'serial' ? ' style="direction:ltr;text-align:left;text-transform:uppercase"' : ''}>`;
   return `<div class="field${wide}" data-req="${required ? 1 : ''}" data-key="${key}">${lab}${ctl}</div>`;
+}
+
+// יצרנים ודגמים: ברירת מחדל + מה שנשמר במאגר (מגיע מהשרת ב-bootstrap ונשמר בטלפון)
+const DEFAULT_MANUFACTURERS = ['BMP', 'OCM', 'Dynaco'];
+let doorCatalog = (() => { try { return JSON.parse(localStorage.getItem('assaor_cache_catalog') || '[]'); } catch (e) { return []; } })();
+function catalogManufacturers() {
+  const out = DEFAULT_MANUFACTURERS.slice();
+  doorCatalog.forEach(c => { if (c.name && !out.some(m => m.toLowerCase() === c.name.toLowerCase())) out.push(c.name); });
+  return out;
+}
+function catalogModels(m) {
+  const c = doorCatalog.find(x => String(x.name).toLowerCase() === String(m || '').toLowerCase());
+  return c ? c.models || [] : [];
+}
+function refreshModelList() {
+  const dl = document.getElementById('modelList'); if (!dl) return;
+  dl.innerHTML = catalogModels(getInst('manufacturer')).map(x => `<option value="${escHtml(x)}">`).join('');
+}
+function onManufacturerChange(sel) {
+  if (sel.value === '__new') {
+    const n = (prompt('שם היצרן החדש:') || '').trim();
+    if (n) { if (![...sel.options].some(o => o.value === n)) sel.add(new Option(n, n), sel.options.length - 1); sel.value = n; }
+    else sel.value = '';
+  }
+  refreshModelList();
+}
+function rememberCatalog(m, model) {
+  if (!m) return;
+  let c = doorCatalog.find(x => String(x.name).toLowerCase() === m.toLowerCase());
+  if (!c) { c = { name: m, models: [] }; doorCatalog.push(c); }
+  if (model && !c.models.some(x => x.toLowerCase() === model.toLowerCase())) c.models.push(model);
+  try { localStorage.setItem('assaor_cache_catalog', JSON.stringify(doorCatalog)); } catch (e) {}
 }
 
 function setInst(key, val, onlyIfEmpty) {
@@ -1586,8 +1657,9 @@ function setInst(key, val, onlyIfEmpty) {
     return true;
   }
   if (onlyIfEmpty && el.value.trim()) return false;
-  if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === val)) el.add(new Option(val, val));
+  if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === val)) el.add(new Option(val, val), Math.max(0, el.options.length - (key === 'manufacturer' ? 1 : 0)));
   el.value = val;
+  if (key === 'manufacturer') refreshModelList();
   return true;
 }
 function getInst(key) {
@@ -1686,6 +1758,7 @@ async function saveInstall() {
     if (!r) throw new Error('אין חיבור לשרת');
     if (r.error) throw new Error(r.error);
     delete doorCache[serialKeyC(door.serial)];
+    rememberCatalog(door.manufacturer, door.model); // יצרן/דגם חדשים זמינים מיד לבחירה הבאה
     // תמונות ההתקנה עולות אחרי שהדלת נשמרה (צריך את הלקוח והמספר)
     const strip = document.querySelector('#installPhotos .photo-strip');
     let photoMsg = '';
@@ -1801,6 +1874,54 @@ function serialFromQr(text) {
   if (/^[A-Za-z0-9][A-Za-z0-9 .\/-]{2,30}$/.test(text)) return normSerial(text);
   return '';
 }
+// מצלמה אחורית בכוח: חלק מהטלפונים פותחים סלפי כשמבקשים רק "environment"
+async function openBackCamera(w, h) {
+  const size = { width: { ideal: w || 1920 }, height: { ideal: h || 1080 } };
+  try { return await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: { exact: 'environment' } }, size), audio: false }); } catch (e) {}
+  try {
+    const tmp = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); // נדרש כדי לקבל שמות מצלמות
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    tmp.getTracks().forEach(t => t.stop());
+    const back = devs.find(d => /back|rear|environment|אחור/i.test(d.label)) || (devs.length > 1 ? devs[devs.length - 1] : null);
+    if (back) return await navigator.mediaDevices.getUserMedia({ video: Object.assign({ deviceId: { exact: back.deviceId } }, size), audio: false });
+  } catch (e) {}
+  return navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: 'environment' }, size), audio: false });
+}
+// צילום תמונה בודדת במצלמה של האפליקציה (אחורית), עם אפשרות לבחור מהגלריה/קובץ
+let camStream = null, camResolve = null, camAccept = 'image/*';
+async function getImageFile(hint, accept) {
+  camAccept = accept || 'image/*';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return pickFile(camAccept, false);
+  document.getElementById('camHint').textContent = hint || 'כוון את המצלמה ולחץ צלם';
+  document.getElementById('camOverlay').hidden = false;
+  const p = new Promise(res => { camResolve = res; });
+  try {
+    camStream = await openBackCamera(1920, 1080);
+    const v = document.getElementById('camVideo'); v.srcObject = camStream; try { await v.play(); } catch (e) {}
+  } catch (e) {
+    document.getElementById('camHint').textContent = 'אין גישה למצלמה — בחר תמונה מהגלריה';
+    document.getElementById('camShootBtn').style.display = 'none';
+  }
+  return p;
+}
+function camClose(file) {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  document.getElementById('camOverlay').hidden = true;
+  document.getElementById('camShootBtn').style.display = '';
+  const r = camResolve; camResolve = null; if (r) r(file);
+}
+function camShoot() {
+  const v = document.getElementById('camVideo');
+  if (!v.videoWidth) return;
+  const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
+  cv.getContext('2d').drawImage(v, 0, 0);
+  cv.toBlob(b => camClose(b ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : null), 'image/jpeg', 0.92);
+}
+async function camGallery() {
+  const f = await pickFile(camAccept, false);
+  if (f) camClose(f);
+}
+
 async function openScanner(target, after) {
   qrTarget = typeof target === 'string' ? document.getElementById(target) : target;
   qrAfter = after;
@@ -1809,7 +1930,7 @@ async function openScanner(target, after) {
   document.getElementById('qrHint').textContent = 'כוון את המצלמה למדבקת ה-QR';
   ov.hidden = false;
   try {
-    qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    qrStream = await openBackCamera(1280, 720);
   } catch (e) {
     ov.hidden = true;
     return scanLabelInto(qrTarget, qrAfter); // אין הרשאת מצלמה חיה → צילום רגיל
