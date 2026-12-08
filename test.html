@@ -4,10 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>בדיקה | אסא-אור | דוח שירות</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- ספריות כבדות (PDF, מפה) נטענות רק כשצריך / ברקע אחרי הפתיחה — ראה loadScriptOnce -->
 <style>
   :root {
     --cyan: #00b4d8; --navy: #1a237e; --pink: #e91e8c;
@@ -696,6 +693,7 @@ async function openMapPicker() {
 
   // בונה את המפה פעם אחת בלבד
   if (!mapPickerInstance) {
+    try { await loadLeaflet(); } catch (e) { alert('לא ניתן לטעון את המפה. בדוק חיבור.'); document.getElementById('mapPickerModal').style.display = 'none'; return; }
     // ברירת מחדל: מרכז ישראל
     mapPickerInstance = L.map('mapPickerDiv').setView([31.5, 34.9], 8);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -900,7 +898,31 @@ async function loadParts(){
 // טעינת הנתונים בפועל — לקוחות וחלקים בלבד (לא מספר תעודה!)
 // מי שהגיע ממדבקת QR בלי קוד טכנאי לא מקבל בקשת קוד מיד
 const PUBLIC_VISIT = !!new URLSearchParams(location.search).get('d') && !getTechCode();
-if (!PUBLIC_VISIT) { loadClients(); loadParts(); }
+if (!PUBLIC_VISIT) loadAll();
+
+// פתיחה מהירה: מציגים מיד את הרשימות מהזיכרון בטלפון, ומרעננים ברקע בקריאה אחת לשרת
+function _cacheGet(k) { try { return JSON.parse(localStorage.getItem('assaor_cache_' + k) || 'null'); } catch (e) { return null; } }
+function _cacheSet(k, v) { try { localStorage.setItem('assaor_cache_' + k, JSON.stringify(v)); } catch (e) {} }
+function _showLists(fromCache) {
+  const tag = fromCache ? ' (מהזיכרון, מתעדכן...)' : '';
+  setSyncDot('clientSyncDot', fromCache ? 'loading' : 'ok');
+  document.getElementById('clientSyncText').textContent = allClients.length + ' לקוחות' + tag;
+  setSyncDot('partsSyncDot', fromCache ? 'loading' : 'ok');
+  document.getElementById('partsSyncText').textContent = allParts.length + ' חלקים' + tag;
+}
+async function loadAll() {
+  const c = _cacheGet('clients'), p = _cacheGet('parts');
+  if (c && p) { allClients = c; allParts = p; _showLists(true); }
+  const data = await sheetsGet('bootstrap');
+  if (data && data.clients && data.parts) {
+    allClients = data.clients; allParts = data.parts;
+    _cacheSet('clients', allClients); _cacheSet('parts', allParts);
+    if (data.pending) { pendingItems = data.pending; pendingFetchedAt = Date.now(); renderPendingBadge(); }
+    _showLists(false);
+  } else if (data && data.error === 'Unknown action: bootstrap') { loadClients(); loadParts(); } // שרת ישן
+  else if (c && p) { setSyncDot('clientSyncDot', 'err'); document.getElementById('clientSyncText').textContent = allClients.length + ' לקוחות (מהזיכרון — אין חיבור)'; setSyncDot('partsSyncDot', 'err'); document.getElementById('partsSyncText').textContent = allParts.length + ' חלקים (מהזיכרון)'; }
+  else { setSyncDot('clientSyncDot', 'err'); document.getElementById('clientSyncText').textContent = 'שגיאת חיבור לקבלת לקוחות'; setSyncDot('partsSyncDot', 'err'); document.getElementById('partsSyncText').textContent = 'שגיאת חיבור לקבלת חלקים'; }
+}
 
 function getClientNames(){return allClients.map(c=>typeof c==='object'?c.name:c);}
 
@@ -1747,14 +1769,29 @@ const QR_BASE_URL = 'https://assaor.github.io/Assa-or-app/';
 const JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
 const QRGEN_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 let qrStream = null, qrTimer = null, qrTarget = null, qrAfter = null;
+const _scriptLoads = {};
 function loadScriptOnce(url) {
-  return new Promise((res, rej) => {
-    if (document.querySelector('script[data-src="' + url + '"]')) return res();
+  if (_scriptLoads[url]) return _scriptLoads[url];
+  _scriptLoads[url] = new Promise((res, rej) => {
     const sc = document.createElement('script'); sc.src = url; sc.dataset.src = url;
-    sc.onload = () => res(); sc.onerror = () => rej(new Error('טעינת רכיב נכשלה'));
+    sc.onload = () => res(); sc.onerror = () => { delete _scriptLoads[url]; sc.remove(); rej(new Error('טעינת רכיב נכשלה')); };
     document.head.appendChild(sc);
   });
+  return _scriptLoads[url];
 }
+const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const H2C_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+function loadPdfLibs() { return Promise.all([loadScriptOnce(JSPDF_URL), loadScriptOnce(H2C_URL)]); }
+function loadLeaflet() {
+  if (!document.querySelector('link[data-src="' + LEAFLET_CSS + '"]')) {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = LEAFLET_CSS; l.dataset.src = LEAFLET_CSS; document.head.appendChild(l);
+  }
+  return loadScriptOnce(LEAFLET_JS);
+}
+// אחרי שהאפליקציה נפתחה ונרגעה — מורידים ברקע את ספריות ה-PDF, כדי שהשליחה לא תחכה להן
+window.addEventListener('load', () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => loadPdfLibs().catch(() => {})), 2500));
 // מה שבתוך ה-QR → מספר סידורי (קישור שלנו, או טקסט של מספר סידורי)
 function serialFromQr(text) {
   text = String(text || '').trim();
@@ -1874,7 +1911,7 @@ async function openFromQrLink(sn) {
   document.getElementById('headerTitle').textContent = 'אסא-אור טכנולוגיות';
   const box = document.getElementById('doorResult');
   box.innerHTML = '<div class="public-door"><div>דלת שהותקנה ומתוחזקת ע"י</div><div style="font-weight:800;color:var(--navy);font-size:18px;">אסא-אור טכנולוגיות</div><div class="sn"></div><div class="pd-model" style="color:var(--muted)"></div>' +
-    '<button type="button" class="btn btn-primary" style="margin-top:14px" onclick="askTechCode(false).then(ok => { if (ok) { document.body.classList.remove(\'public\'); loadClients(); loadParts(); lookupDoor(); refreshPendingBadge(); } })">כניסת טכנאי</button></div>';
+    '<button type="button" class="btn btn-primary" style="margin-top:14px" onclick="askTechCode(false).then(ok => { if (ok) { document.body.classList.remove(\'public\'); loadAll(); lookupDoor(); } })">כניסת טכנאי</button></div>';
   box.querySelector('.sn').textContent = sn;
   try {
     const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'publicDoor', serial: sn }) })).json();
@@ -1892,7 +1929,7 @@ async function openFromQrLink(sn) {
   else if (m === 'scan') goScan('');
   else if (m === 'report') setView('report');
   else if (m === 'pending') openPending();
-  if (!PUBLIC_VISIT) setTimeout(refreshPendingBadge, 1500);
+  if (!PUBLIC_VISIT) setTimeout(refreshPendingBadge, 6000); // בדרך כלל כבר הגיע עם bootstrap
 })();
 
 // ==========================================
@@ -2155,6 +2192,7 @@ function fillPdfFields() {
   }
 }
 async function buildPDF() {
+  await loadPdfLibs();
   const { jsPDF } = window.jspdf;
 
   fillPdfFields(); // 👈 חייב להיות כאן למעלה
@@ -2528,8 +2566,7 @@ async function sendReport() {
     } else {
       document.getElementById('statusBox').textContent = '⚠ מס\' ' + currentDocNum + ' נשמר בגיליון אבל לא בדרייב — השתמש ב"שמור עותק בטלפון"';
     }
-    loadClients();
-    loadParts();
+    loadAll();
 
   } catch (e) {
     document.getElementById('statusBox').textContent = '❌ שגיאה: ' + e.message;
