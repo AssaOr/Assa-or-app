@@ -326,10 +326,10 @@
 
 <!-- מסך הבית -->
 <div id="homeView">
-  <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת</span><span class="d">כרטיס הדלת, היסטוריית שירות ותמונות</span></span></button>
+  <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת / מוצר</span><span class="d">כרטיס הדלת או המוצר, היסטוריית שירות ותמונות</span></span></button>
   <button type="button" class="home-btn" onclick="setView('report')"><span class="ico">📝</span><span><span class="t">דוח שירות</span><span class="d">תעודת משלוח / שירות ללקוח</span></span><span class="badge" id="reportBadge"></span></button>
   <button type="button" class="home-btn" onclick="openPending()"><span class="ico">✍️</span><span><span class="t">ממתינים לחתימה</span><span class="d">דוחות שנשלחו ללקוח לחתימה מרחוק</span></span><span class="badge" id="pendingBadge"></span></button>
-  <button type="button" class="home-btn" onclick="goScan('install')"><span class="ico">🔧</span><span><span class="t">התקנה חדשה</span><span class="d">סריקת לייבל ומסמך יצרן, רישום הדלת במאגר</span></span></button>
+  <button type="button" class="home-btn" onclick="goScan('install')"><span class="ico">🔧</span><span><span class="t">התקנה חדשה</span><span class="d">סריקת לייבל ומסמך יצרן, רישום במאגר</span></span></button>
 </div>
 
 <!-- ממתינים לחתימה -->
@@ -337,7 +337,7 @@
 
 <!-- סריקת דלת: לייבל / הקלדה → כרטיס דלת או רישום חדש -->
 <div class="card" id="scanCard">
-  <div class="card-title">סרוק דלת</div>
+  <div class="card-title">סרוק דלת / מוצר</div>
   <div class="scan-intent" id="scanIntent"></div>
   <div class="scan-row">
     <button type="button" class="scan-cam" onclick="openScanner('scanSerial', lookupDoor)">📷 סרוק</button>
@@ -1514,7 +1514,7 @@ function showSerialHint(inp, r) {
     const other = cn && d.customer && cn.toLowerCase() !== d.customer.trim().toLowerCase();
     setMsg(hint, (other ? '⚠ רשומה ללקוח אחר: ' : '✓ רשומה: ') + [d.customer, d.location].filter(Boolean).join(' · '), other ? 'err' : 'ok');
   } else {
-    setMsg(hint, 'דלת לא רשומה במאגר. אפשר לרשום אותה מ"סרוק דלת" למעלה.');
+    setMsg(hint, 'דלת לא רשומה במאגר. אפשר לרשום אותה מ"סרוק דלת / מוצר" למעלה.');
   }
 }
 
@@ -1819,7 +1819,7 @@ addDoor();
 // מסכים: בית / סריקה / התקנה / דוח
 // כפתור "אחורה" בטלפון חוזר מסך אחד אחורה. ?mode=report|install|scan פותח ישר מסך (קיצורי דרך באייקון)
 // ==========================================
-const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה' };
+const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת / מוצר', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה' };
 let currentView = 'home', scanIntent = '';
 function setView(v, replace) {
   if (!VIEW_TITLES[v]) v = 'home';
