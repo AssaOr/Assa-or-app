@@ -1401,7 +1401,7 @@ function factsHtml(door) {
   const rows = [
     ['מספר סידורי', door.serial], ['לקוח', door.customer], ['מיקום', door.location], ['כתובת', door.siteAddress],
     ['פתח (ר×ג)', dims], ['בקר', door.controller], ['מתח', door.power], ['צד מנוע', door.motorSide],
-    ['אמצעי פתיחה', door.openingDevices], ['בטיחות', door.safety], ['הותקנה', [door.installDate, door.installer].filter(Boolean).join(' · ')]
+    ['אמצעי פתיחה', door.openingDevices], ['בטיחות', door.safety], [door.productType ? 'תאריך התקנה' : 'הותקנה', [door.installDate, door.installer].filter(Boolean).join(' · ')]
   ].filter(r => r[1]);
   return '<dl class="door-facts">' + rows.map(r => `<dt>${escHtml(r[0])}</dt><dd>${escHtml(r[1])}</dd>`).join('') + '</dl>';
 }
@@ -1422,14 +1422,15 @@ function historyHtml(door, history, photos) {
   const instPhotos = byDoc['התקנה']; delete byDoc['התקנה'];
   if (door && (door.installDate || door.docUrl || instPhotos)) {
     const link = safeUrl(door.docUrl) ? ` · <a href="${escHtml(safeUrl(door.docUrl))}" target="_blank" rel="noopener">מסמך יצרן</a>` : '';
-    items.push(`<div class="hist-item install"><div class="hist-head">${escHtml(door.installDate || '')} · ${escHtml(door.registration || 'התקנה')}${link}</div>` +
+    const reg = door.productType ? String(door.registration || 'התקנה').replace('רישום דלת קיימת', 'רישום מוצר קיים') : (door.registration || 'התקנה');
+    items.push(`<div class="hist-item install"><div class="hist-head">${escHtml(door.installDate || '')} · ${escHtml(reg)}${link}</div>` +
       (door.installer ? `<div>${escHtml(door.installer)}</div>` : '') + photosHtml(instPhotos) + `</div>`);
   }
   // תמונות שלא שויכו לאף פריט בהיסטוריה (למשל התקנה ללא פרטים)
   const rest = Object.keys(byDoc).reduce((a, k) => a.concat(byDoc[k]), []);
   if (rest.length) items.push(`<div class="hist-item"><div class="hist-head">תמונות נוספות</div>${photosHtml(rest)}</div>`);
   return `<div class="hist"><div class="hist-title">היסטוריה (${(history || []).length} ביקורי שירות)</div>` +
-    (items.length ? items.join('') : '<div class="serial-hint">אין עדיין היסטוריה לדלת הזו.</div>') + '</div>';
+    (items.length ? items.join('') : `<div class="serial-hint">אין עדיין היסטוריה ${door && door.productType ? 'למוצר הזה' : 'לדלת הזו'}.</div>`) + '</div>';
 }
 
 function renderDoor(door, history, photos) {
@@ -1440,12 +1441,14 @@ function renderDoor(door, history, photos) {
     <div class="door-sub">${escHtml([door.customer, door.location].filter(Boolean).join(' · '))}</div>
     ${factsHtml(door)}
     <div class="door-actions">
-      <button type="button" class="primary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות לדלת זו</button>
+      <button type="button" class="primary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות ${door.productType ? 'למוצר זה' : 'לדלת זו'}</button>
       <button type="button" class="secondary" onclick="openInstall('edit', currentDoorForReport)">✏️ עדכן פרטים</button>
       <button type="button" class="secondary" onclick="showQrLabel(currentDoorForReport)">🏷 מדבקת QR</button>
     </div>
     ${historyHtml(door, history, photos)}
   </div>`;
+  // מוצר שאינו דלת (מכונת שרינק, רמפה...) — הכותרת לא אומרת "דלת"
+  const t = document.getElementById('headerTitle'); if (t) t.textContent = door.productType ? 'כרטיס מוצר' : VIEW_TITLES.scan;
 }
 
 function renderNotFound(serial, history, photos) {
@@ -1772,7 +1775,7 @@ async function saveInstall() {
     if (bad) missing.push(fd.querySelector('label').textContent);
   });
   if (missing.length) { setMsg(st, '⚠ חסר: ' + missing.join(', '), 'err'); return; }
-  if (installMode !== 'edit') door.registration = installMode === 'install' ? 'התקנה' : 'רישום דלת קיימת';
+  if (installMode !== 'edit') door.registration = installMode === 'install' ? 'התקנה' : (getInst('productType') ? 'רישום מוצר קיים' : 'רישום דלת קיימת');
   const btn = document.getElementById('installSaveBtn');
   btn.disabled = true; setMsg(st, 'שומר...');
   try {
