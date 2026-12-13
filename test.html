@@ -2598,6 +2598,7 @@ async function openPending() {
   try { await fetchPending(); } catch (e) { box.innerHTML = ''; const d = document.createElement('div'); d.className = 'pend-empty'; d.textContent = '❌ ' + e.message; box.appendChild(d); return; }
   renderPending();
 }
+const OFFICE_WA = '972515717314'; // וואטסאפ המשרד (ASSA-OR OFFICE)
 function renderPending() {
   const box = document.getElementById('pendingList');
   box.innerHTML = '';
@@ -2642,7 +2643,7 @@ function pendingCard(it) {
       add('💬 שלח למשרד', 'wa', () => {
         const msg = 'תעודת שירות ' + (it.docNum || '') + (it.client ? ' — ' + it.client : '') +
           ' — נחתמה' + (it.signer ? ' ע"י ' + it.signer : '') + (it.signedAt ? ' (' + it.signedAt + ')' : '') + '\n' + shortDrive(u);
-        window.location.href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+        window.location.href = 'https://wa.me/' + OFFICE_WA + '?text=' + encodeURIComponent(msg);
       });
     }
   } else {
