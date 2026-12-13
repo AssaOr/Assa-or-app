@@ -2629,7 +2629,15 @@ function pendingCard(it) {
   const add = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; act.appendChild(b); return b; };
   if (isDone) {
     const u = safeUrl(it.pdfUrl);
-    if (u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '📄 PDF'; act.appendChild(a); }
+    if (u) {
+      const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '📄 PDF'; act.appendChild(a);
+      // שליחת הדוח החתום למשרד: וואטסאפ נפתח עם ההודעה, ובוחרים את הצ'אט/הקבוצה של המשרד
+      add('💬 שלח למשרד', 'wa', () => {
+        const msg = 'תעודת שירות ' + (it.docNum || '') + (it.client ? ' — ' + it.client : '') +
+          ' — נחתמה' + (it.signer ? ' ע"י ' + it.signer : '') + (it.signedAt ? ' (' + it.signedAt + ')' : '') + '\n' + shortDrive(u);
+        window.location.href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+      });
+    }
   } else {
     add('💬 שלח שוב', 'wa', () => openSignWhatsApp(signLink(it.id, it.token), it.client, it.visitDate, it.phone));
     add('👁 פתח', '', () => window.open(signLink(it.id, it.token), '_blank'));
