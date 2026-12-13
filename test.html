@@ -363,7 +363,7 @@
     <div class="photo-btns"><button type="button" onclick="addPhotos(this, true)">📷 צלם</button><button type="button" onclick="addPhotos(this, false)">🖼 מהגלריה</button></div></div>
   <details class="install-more"><summary>פרטים טכניים נוספים</summary><div id="installMore"></div></details>
   <div class="btn-row install-btns">
-    <button class="btn btn-secondary" type="button" onclick="closeInstall()">ביטול</button>
+    <button class="btn btn-secondary" type="button" onclick="cancelInstall()">ביטול</button>
     <button class="btn btn-primary" type="button" id="installSaveBtn" onclick="saveInstall()">💾 שמור דלת</button>
   </div>
   <div class="scan-status" id="installStatus"></div>
@@ -1289,6 +1289,7 @@ function renderPhotos(strip) {
     x.onclick = () => { URL.revokeObjectURL(ph.url); list.splice(i, 1); renderPhotos(strip); };
     d.appendChild(img); d.appendChild(x); strip.appendChild(d);
   });
+  scheduleDraftSave(strip.closest('#installCard') ? 'install' : 'report'); // טיוטה: תמונה נוספה / הוסרה
 }
 function clearPhotos(strip) { photosOf(strip).forEach(p => URL.revokeObjectURL(p.url)); strip._photos = []; renderPhotos(strip); }
 
@@ -1488,6 +1489,7 @@ function startReportForDoor(door) {
     if (door.productType) setProductType(card, door.productType);
   }
   showSerialHint(card.querySelector('.door-serial'), door.customer ? { found: true, door } : { found: false });
+  scheduleDraftSave('report');
   setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
 }
 
@@ -1757,6 +1759,7 @@ async function scanInstallDoc(file) {
     // ב-BMP שם הלקוח מופיע מעל השרטוט (שדה הפרויקט)
     if (!getInst('customer') && r.parsed.project && r.parsed.manufacturer === 'BMP') { setInst('customer', r.parsed.project); n++; }
     { const c = findClient(getInst('customer')); if (c) setInst('siteAddress', c.address, true); updateInstClientHint(); }
+    scheduleDraftSave('install');
     setMsg(st, n ? '✓ מולאו ' + n + ' שדות מהמסמך. בדוק אותם, והמסמך יישמר בתיקיית הלקוח.' : '⚠ לא זוהו שדות. המסמך עדיין יישמר עם הדלת.', n ? 'ok' : 'err');
   } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
 }
@@ -1801,6 +1804,7 @@ async function saveInstall() {
       const sync = document.getElementById('clientSyncText'); if (sync) sync.textContent = allClients.length + ' לקוחות נטענו';
     }
     closeInstall();
+    draftDiscard('install'); // הדלת נשמרה — הטיוטה נמחקת
     document.getElementById('scanSerial').value = door.serial;
     setMsg(document.getElementById('scanStatus'), (r.status === 'created' ? '✓ הדלת נרשמה במאגר' : '✓ פרטי הדלת עודכנו') + photoMsg, 'ok');
     if (r.docError) setMsg(document.getElementById('scanStatus'), '✓ הדלת נשמרה, אבל המסמך לא נשמר ב-Drive: ' + r.docError, 'err');
@@ -2547,6 +2551,7 @@ async function sendForSignatureInner() {
     });
     if (!r || r.error || !r.token) throw new Error((r && r.error) || 'אין חיבור לשרת');
     lastSignRequest = { id, token: r.token, client, visitDate: params.date, phone: params.contactPhone };
+    reportLocked = true; draftDiscard('report'); // נשלח לחתימה — הטיוטה נמחקת
     sb.textContent = '✍️ נשלח לחתימה (' + client + '). מספר תעודה יינתן כשהלקוח יחתום.' + photoWarn;
     const sp = document.getElementById('sharePanel');
     sp.style.display = 'flex';
@@ -2660,6 +2665,7 @@ async function sendReportInner() {
     if (docRes && docRes.docNum) {
       issuedDocNum = docRes.docNum;
       currentDocNum = docRes.docNum;
+      draftSaveNow('report'); // המספר נשמר בטיוטה — אם הדף ייסגר, השליחה החוזרת תשתמש באותו מספר
     } else {
       usedFallback = true;
       const yy = String(new Date().getFullYear()).slice(-2);
@@ -2738,7 +2744,7 @@ async function sendReportInner() {
     document.getElementById('waBtn').textContent = '💬 שלח בוואטסאפ';
     document.getElementById('sharePanel').style.display = 'flex';
     const savedOk = result && result.saved && result.saved.status === 'saved';
-    if (savedOk) { savedDocNum = currentDocNum; savedFormKey = formKey(); }
+    if (savedOk) { savedDocNum = currentDocNum; savedFormKey = formKey(); reportLocked = true; draftDiscard('report'); } // נשלח — הטיוטה נמחקת
     if (!savedOk) {
       document.getElementById('statusBox').textContent = '⚠ הדוח מס\' ' + currentDocNum + ' לא נשמר בגיליון — בדוק חיבור';
     } else if (lastPdfUrl) {
@@ -2762,6 +2768,341 @@ function blobToBase64(blob) {
     reader.readAsDataURL(blob);
   });
 }
+
+// ==========================================
+// שמירת טיוטה אוטומטית (13.12.26)
+// דוח שירות וטופס התקנה נשמרים בטלפון תוך כדי מילוי (IndexedDB, כולל תמונות וחתימה).
+// אם הטלפון סגר את הדף ברקע — בפתיחה מחדש נשאלים אם להמשיך.
+// הטיוטה נמחקת אחרי שליחה מוצלחת / שליחה לחתימה / שמירת דלת / ביטול.
+// דף הבדיקה ודף האפליקציה שומרים טיוטות נפרדות.
+// מספר תעודה שכבר הונפק נשמר בטיוטה — שליחה חוזרת משתמשת באותו מספר.
+// ==========================================
+var draftReady = { report: false, install: false }; // לא שומרים עד שההחלטה על טיוטה קיימת התקבלה
+var reportLocked = false; // אחרי שליחה מוצלחת לא שומרים את הטופס שנשלח כטיוטה
+var _draftTimers = {}, _draftQueue = {};
+const DRAFT_PREFIX = (/test\.html/.test(location.pathname) ? 'test' : 'app') + ':';
+const REPORT_DRAFT_FIELDS = ['dateField', 'startTime', 'endTime', 'totalHours', 'clientName', 'contactName', 'contactPhone',
+  'clientAddress', 'kmField', 'vatRate', 'remarks', 'signerName', 'workDescription'];
+
+// ── אחסון: IndexedDB, ואם אין — localStorage בלי תמונות ──
+let _draftDb = null;
+function draftDb() {
+  if (!_draftDb) _draftDb = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no indexedDB'));
+    const r = indexedDB.open('assaor_drafts', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('drafts');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('blocked'));
+  });
+  return _draftDb;
+}
+function idbDo(mode, fn) {
+  return draftDb().then(db => new Promise((res, rej) => {
+    const tx = db.transaction('drafts', mode);
+    const req = fn(tx.objectStore('drafts'));
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = tx.onabort = () => rej(tx.error || new Error('idb'));
+  }));
+}
+function _lsKey(kind) { return 'assaor_draft_' + DRAFT_PREFIX + kind; }
+function _stripForLs(d) {
+  const c = JSON.parse(JSON.stringify(d, (k, v) => (v instanceof ArrayBuffer ? undefined : v)));
+  let n = 0;
+  (c.doors || []).forEach(x => { n += (x.photos || []).length; x.photos = []; });
+  if (c.photos) { n += c.photos.length; c.photos = []; }
+  if (c.doc) { c.doc = null; c.docDropped = true; }
+  c.photosDropped = n;
+  return c;
+}
+async function draftPut(kind, d) {
+  try {
+    await idbDo('readwrite', st => st.put(d, DRAFT_PREFIX + kind));
+    try { localStorage.removeItem(_lsKey(kind)); } catch (e) {}
+  } catch (e) {
+    try { localStorage.setItem(_lsKey(kind), JSON.stringify(_stripForLs(d))); } catch (e2) { console.log('draft save failed', e2); }
+  }
+}
+async function draftGet(kind) {
+  let d = null;
+  try { d = await idbDo('readonly', st => st.get(DRAFT_PREFIX + kind)); } catch (e) {}
+  if (!d) { try { d = JSON.parse(localStorage.getItem(_lsKey(kind)) || 'null'); } catch (e) {} }
+  return d || null;
+}
+async function draftDel(kind) {
+  try { await idbDo('readwrite', st => st.delete(DRAFT_PREFIX + kind)); } catch (e) {}
+  try { localStorage.removeItem(_lsKey(kind)); } catch (e) {}
+}
+
+// ── תזמון: שמירה חצי שנייה אחרי השינוי האחרון, ומיד כשהמסך נכבה / עוברים אפליקציה ──
+function scheduleDraftSave(kind) {
+  if (!draftReady || !draftReady[kind]) return;
+  clearTimeout(_draftTimers[kind]);
+  _draftTimers[kind] = setTimeout(() => draftSaveNow(kind), 400);
+}
+function draftSaveNow(kind) {
+  clearTimeout(_draftTimers[kind]);
+  if (!draftReady[kind]) return Promise.resolve();
+  _draftQueue[kind] = (_draftQueue[kind] || Promise.resolve()).then(() => _draftSave(kind)).catch(e => console.log('draft save failed', e));
+  return _draftQueue[kind];
+}
+function draftDiscard(kind) {
+  clearTimeout(_draftTimers[kind]);
+  _draftQueue[kind] = (_draftQueue[kind] || Promise.resolve()).then(() => draftDel(kind)).catch(() => {});
+  return _draftQueue[kind];
+}
+async function _draftSave(kind) {
+  if (kind === 'report') {
+    if (reportLocked) return;
+    const d = await collectReportDraft();
+    return reportDraftHasContent(d) ? draftPut('report', d) : draftDel('report');
+  }
+  if (kind === 'install') {
+    if (document.getElementById('installCard').style.display === 'none') return; // הטופס סגור — לא נוגעים בטיוטה
+    const d = await collectInstallDraft();
+    return installDraftHasContent(d) ? draftPut('install', d) : draftDel('install');
+  }
+}
+
+// ── תמונות ──
+async function photosToDraft(strip) {
+  const out = [];
+  for (const ph of photosOf(strip)) {
+    if (!ph._ab) ph._ab = await ph.blob.arrayBuffer();
+    out.push({ ab: ph._ab, type: ph.blob.type || 'image/jpeg', uploaded: ph.uploaded || null });
+  }
+  return out;
+}
+function photosFromDraft(strip, list) {
+  clearPhotos(strip);
+  const arr = photosOf(strip);
+  (list || []).forEach(p => {
+    if (!p || !p.ab) return;
+    const blob = new Blob([p.ab], { type: p.type || 'image/jpeg' });
+    arr.push({ blob, url: URL.createObjectURL(blob), uploaded: p.uploaded || null, _ab: p.ab });
+  });
+  renderPhotos(strip);
+}
+
+// ── דוח שירות ──
+function rawPartRows(tbody) {
+  const rows = [];
+  if (!tbody) return rows;
+  tbody.querySelectorAll('tr').forEach(r => {
+    const qty = r.querySelector('.qty')?.value || '', desc = r.querySelector('.desc')?.value || '', price = r.querySelector('.price')?.value || '';
+    if (qty.trim() || desc.trim() || price.trim()) rows.push({ qty, desc, price });
+  });
+  return rows;
+}
+async function collectReportDraft() {
+  const fields = {};
+  REPORT_DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) fields[id] = el.value; });
+  fields.signerManual = document.getElementById('signerName').dataset.manual || '';
+  const sel = document.getElementById('contactSelect');
+  fields.contactSelect = sel.style.display === 'none' ? '' : sel.value;
+  const doors = [];
+  for (const c of document.querySelectorAll('#doorsContainer .door-card')) {
+    doors.push({
+      serial: c.querySelector('.door-serial').value,
+      noSerial: c.querySelector('.door-noserial').checked,
+      typeOn: c.querySelector('.door-type-field').style.display !== 'none',
+      productType: c.querySelector('.door-type').value,
+      location: c.querySelector('.door-location').value,
+      fault: c.querySelector('.door-fault').value,
+      work: c.querySelector('.door-work').value,
+      status: c.querySelector('.door-status').value,
+      parts: rawPartRows(c.querySelector('.parts-body')),
+      photos: await photosToDraft(c.querySelector('.photo-strip'))
+    });
+  }
+  return {
+    v: 1, savedAt: Date.now(), fields, doors, contacts: currentContacts || [],
+    general: rawPartRows(document.getElementById('tableBody')),
+    sig: hasSig ? canvas.toDataURL('image/png') : '',
+    issuedDocNum: issuedDocNum || ''
+  };
+}
+function reportDraftHasContent(d) {
+  if (!d) return false;
+  const f = d.fields || {};
+  if (d.sig || d.issuedDocNum || (d.general || []).length) return true;
+  if (['endTime', 'totalHours', 'clientName', 'contactName', 'contactPhone', 'clientAddress', 'kmField', 'remarks', 'workDescription']
+      .some(k => String(f[k] || '').trim())) return true;
+  return (d.doors || []).some(x => String(x.serial || '').trim() || x.noSerial || String(x.productType || '').trim() ||
+    String(x.location || '').trim() || String(x.fault || '').trim() || String(x.work || '').trim() ||
+    (x.parts || []).length || (x.photos || []).length || x.photosDropped || (x.status && x.status !== 'תקין'));
+}
+function _fillPartRows(tbodyId, rows) {
+  const tb = document.getElementById(tbodyId);
+  tb.innerHTML = '';
+  (rows || []).forEach(p => {
+    addRow(tbodyId);
+    const tr = tb.lastElementChild;
+    tr.querySelector('.qty').value = p.qty || ''; tr.querySelector('.desc').value = p.desc || ''; tr.querySelector('.price').value = p.price || '';
+  });
+}
+function restoreReport(d) {
+  const f = d.fields || {};
+  REPORT_DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); if (el && f[id] != null) el.value = f[id]; });
+  document.getElementById('signerName').dataset.manual = f.signerManual || '';
+  currentContacts = Array.isArray(d.contacts) ? d.contacts : [];
+  buildContactSelect(f.contactSelect && f.contactSelect !== '__new' ? f.contactSelect : '');
+  if (f.contactSelect === '__new') { document.getElementById('contactSelect').value = '__new'; document.getElementById('contactName').style.display = ''; }
+  // דלתות
+  document.getElementById('doorsContainer').innerHTML = '';
+  const doors = (d.doors && d.doors.length) ? d.doors : [{}];
+  doors.forEach(x => {
+    addDoor();
+    const all = document.querySelectorAll('#doorsContainer .door-card'), c = all[all.length - 1];
+    const tbodyId = c.querySelector('.parts-body').id;
+    if (x.noSerial) { const cb = c.querySelector('.door-noserial'); cb.checked = true; toggleNoSerial(cb); }
+    else c.querySelector('.door-serial').value = x.serial || '';
+    if (x.typeOn) setProductType(c, x.productType || '');
+    c.querySelector('.door-location').value = x.location || '';
+    c.querySelector('.door-fault').value = x.fault || '';
+    c.querySelector('.door-work').value = x.work || '';
+    if (x.status) c.querySelector('.door-status').value = x.status;
+    if (x.parts && x.parts.length) _fillPartRows(tbodyId, x.parts);
+    photosFromDraft(c.querySelector('.photo-strip'), x.photos);
+  });
+  _fillPartRows('tableBody', d.general);
+  renumberDoors();
+  updateTotals();
+  // מספר תעודה שכבר הונפק (שליחה שלא הושלמה) — השליחה הבאה תשתמש בו, לא תנפיק חדש
+  if (d.issuedDocNum) {
+    issuedDocNum = d.issuedDocNum; currentDocNum = d.issuedDocNum;
+    document.getElementById('docNumber').textContent = 'מס׳ ' + d.issuedDocNum;
+    document.getElementById('docNum').value = d.issuedDocNum;
+  }
+  const dropped = (d.photosDropped || 0);
+  document.getElementById('statusBox').textContent = d.issuedDocNum
+    ? '↩ הדוח שוחזר. מס\' ' + d.issuedDocNum + ' כבר הונפק לדוח הזה — לחץ "שלח דוח" כדי לסיים את השליחה.'
+    : '↩ הדוח שוחזר מהטיוטה. אפשר להמשיך.';
+  if (dropped) document.getElementById('statusBox').textContent += ' ⚠ ' + dropped + ' תמונות לא נשמרו בטלפון — צלם אותן שוב.';
+  if (d.sig) {
+    const img = new Image();
+    let tries = 0;
+    img.onload = () => {
+      resizeCanvas();
+      if (!canvas.width) { if (++tries < 20) setTimeout(img.onload, 150); return; } // המסך עוד לא מוצג
+      const k = img.width > canvas.width ? canvas.width / img.width : 1;
+      ctx.drawImage(img, 0, 0, img.width * k, img.height * k);
+      hasSig = true;
+      document.getElementById('sigLabel').style.display = 'none';
+    };
+    setTimeout(() => { img.src = d.sig; }, 80); // אחרי שמסך הדוח מוצג ולקנבס יש רוחב
+  }
+}
+
+// ── טופס התקנה ──
+function _instKeys() { return INSTALL_MAIN.concat(INSTALL_MORE, INSTALL_TYPE).map(f => f[0]); }
+async function collectInstallDraft() {
+  const fields = {};
+  _instKeys().forEach(k => { fields[k] = getInst(k); });
+  return {
+    v: 1, savedAt: Date.now(), mode: installMode, fields,
+    typeOn: document.getElementById('instTypeField').style.display !== 'none',
+    photos: await photosToDraft(document.querySelector('#installPhotos .photo-strip')),
+    doc: installDoc || null,
+    docStatus: installDoc ? document.getElementById('installDocStatus').textContent : ''
+  };
+}
+function installDraftHasContent(d) {
+  if (!d) return false;
+  if ((d.photos || []).length || d.doc || d.photosDropped || d.docDropped) return true;
+  return Object.keys(d.fields || {}).some(k => !['serial', 'installDate', 'installer'].includes(k) && String(d.fields[k] || '').trim());
+}
+function restoreInstall(d) {
+  const f = d.fields || {};
+  openInstall(d.mode || 'install', { serial: f.serial || '' });
+  showInstallType(!!d.typeOn);
+  _instKeys().forEach(k => {
+    const el = document.getElementById('inst_' + k), v = f[k] == null ? '' : String(f[k]);
+    if (!el) return;
+    if (el.classList.contains('chips')) { const vals = v.split(/\s*,\s*/); el.querySelectorAll('input').forEach(cb => { cb.checked = vals.includes(cb.value); }); return; }
+    if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v), Math.max(0, el.options.length - (k === 'manufacturer' ? 1 : 0)));
+    el.value = v;
+  });
+  refreshModelList(); updateInstClientHint();
+  const strip = document.querySelector('#installPhotos .photo-strip');
+  photosFromDraft(strip, d.photos);
+  strip._serialFor = serialKeyC(f.serial);
+  installDoc = d.doc || null;
+  if (installDoc) setMsg(document.getElementById('installDocStatus'), d.docStatus || '✓ מסמך היצרן שוחזר ויישמר עם הדלת.', 'ok');
+  let msg = '↩ הטופס שוחזר מהטיוטה. אפשר להמשיך.';
+  if (d.photosDropped) msg += ' ⚠ ' + d.photosDropped + ' תמונות לא נשמרו בטלפון — צלם אותן שוב.';
+  if (d.docDropped) msg += ' ⚠ מסמך היצרן לא נשמר בטלפון — סרוק אותו שוב.';
+  setMsg(document.getElementById('installStatus'), msg, (d.photosDropped || d.docDropped) ? 'err' : 'ok');
+}
+function cancelInstall() { draftDiscard('install'); closeInstall(); }
+
+// ── שאלה בפתיחה: להמשיך את מה שהתחלת? ──
+function _draftAge(t) {
+  const d = new Date(t), now = new Date();
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (d.toDateString() === now.toDateString()) return 'היום ב-' + hm;
+  return d.getDate() + '/' + (d.getMonth() + 1) + ' ב-' + hm;
+}
+function askDraft(title, text, contLabel, newLabel) {
+  return new Promise(resolve => {
+    const o = document.createElement('div');
+    o.id = 'draftModal';
+    o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;';
+    o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 18px;max-width:380px;width:100%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);direction:rtl;">' +
+      '<div class="dm-t" style="font-size:18px;font-weight:800;color:var(--navy);margin-bottom:8px;"></div>' +
+      '<div class="dm-x" style="font-size:14px;color:#555;margin-bottom:16px;line-height:1.6;white-space:pre-line;"></div>' +
+      '<button type="button" class="btn btn-primary dm-c" style="width:100%;font-size:17px;padding:14px;"></button>' +
+      '<button type="button" class="dm-n" style="margin-top:12px;background:none;border:none;color:#c62828;font-size:14px;cursor:pointer;"></button></div>';
+    o.querySelector('.dm-t').textContent = title;
+    o.querySelector('.dm-x').textContent = text;
+    o.querySelector('.dm-c').textContent = contLabel;
+    o.querySelector('.dm-n').textContent = newLabel;
+    o.querySelector('.dm-c').onclick = () => { o.remove(); resolve(true); };
+    o.querySelector('.dm-n').onclick = () => {
+      if (!confirm('מה שמילאת בטיוטה יימחק. להתחיל מחדש?')) return;
+      o.remove(); resolve(false);
+    };
+    document.body.appendChild(o);
+  });
+}
+function _waitSplash() {
+  return new Promise(res => { const t = setInterval(() => { if (!document.getElementById('splashScreen')) { clearInterval(t); res(); } }, 100); setTimeout(() => { clearInterval(t); res(); }, 3000); });
+}
+async function initDrafts() {
+  const [rep, ins] = await Promise.all([draftGet('report'), draftGet('install')]);
+  if (rep || ins) await _waitSplash();
+  if (rep && reportDraftHasContent(rep)) {
+    const nDoors = (rep.doors || []).length;
+    const client = String((rep.fields || {}).clientName || '').trim();
+    const text = (client || 'בלי שם לקוח') + (nDoors > 1 ? ' · ' + nDoors + ' דלתות' : '') + '\nנשמר ' + _draftAge(rep.savedAt) +
+      (rep.issuedDocNum ? '\nמס\' ' + rep.issuedDocNum + ' כבר הונפק — השליחה לא הסתיימה' : '');
+    if (await askDraft('📝 יש דוח שירות שלא נשלח', text, '▶ המשך את הדוח', '🗑 התחל דוח חדש')) {
+      try { restoreReport(rep); } catch (e) { console.log('restore report failed', e); }
+      if (currentView === 'report') { setTimeout(resizeCanvas, 0); } else setView('report');
+    } else await draftDel('report');
+  } else if (rep) await draftDel('report');
+  draftReady.report = true;
+  if (ins && installDraftHasContent(ins)) {
+    const f = ins.fields || {};
+    const text = [f.serial, f.customer].filter(x => String(x || '').trim()).join(' · ') + '\nנשמר ' + _draftAge(ins.savedAt);
+    const kindTitle = { install: 'התקנה חדשה', existing: 'רישום דלת', edit: 'עדכון פרטי דלת' }[ins.mode] || 'התקנה';
+    if (await askDraft('🔧 יש טופס ' + kindTitle + ' שלא נשמר', text.trim(), '▶ המשך את הטופס', '🗑 מחק את הטופס')) {
+      try { restoreInstall(ins); } catch (e) { console.log('restore install failed', e); }
+    } else await draftDel('install');
+  } else if (ins) await draftDel('install');
+  draftReady.install = true;
+}
+
+// מאזינים: כל הקלדה / בחירה / לחיצה / חתימה בטופס → שמירה
+['input', 'change', 'click', 'touchend', 'mouseup'].forEach(ev => {
+  document.getElementById('reportView').addEventListener(ev, () => scheduleDraftSave('report'), { passive: true });
+  document.getElementById('installCard').addEventListener(ev, () => scheduleDraftSave('install'), { passive: true });
+});
+// המסך נכבה / עוברים לאפליקציה אחרת → שומרים מיד
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { draftSaveNow('report'); draftSaveNow('install'); } });
+window.addEventListener('pagehide', () => { draftSaveNow('report'); draftSaveNow('install'); });
+
+if (!PUBLIC_VISIT) initDrafts().catch(e => { console.log('drafts init failed', e); draftReady.report = draftReady.install = true; });
 </script>
 <script>
   // רישום Service Worker — נדרש כדי שהתקנת ה-PWA תהיה אמיתית (standalone), לא רק קיצור דרך
