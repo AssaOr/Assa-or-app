@@ -30,17 +30,6 @@
       ]
     },
     {
-      "name": "התקנה חדשה",
-      "short_name": "התקנה",
-      "url": "./index.html?mode=install",
-      "icons": [
-        {
-          "src": "icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
       "name": "סרוק דלת / מוצר",
       "short_name": "סריקה",
       "url": "./index.html?mode=scan",

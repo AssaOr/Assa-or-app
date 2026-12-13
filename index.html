@@ -325,10 +325,9 @@
 
 <!-- מסך הבית -->
 <div id="homeView">
-  <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת / מוצר</span><span class="d">כרטיס הדלת או המוצר, היסטוריית שירות ותמונות</span></span></button>
+  <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת / מוצר</span><span class="d">כרטיס והיסטוריית שירות · לא רשום? התקנה חדשה או רישום</span></span></button>
   <button type="button" class="home-btn" onclick="setView('report')"><span class="ico">📝</span><span><span class="t">דוח שירות</span><span class="d">תעודת משלוח / שירות ללקוח</span></span><span class="badge" id="reportBadge"></span></button>
   <button type="button" class="home-btn" onclick="openPending()"><span class="ico">✍️</span><span><span class="t">ממתינים לחתימה</span><span class="d">דוחות שנשלחו ללקוח לחתימה מרחוק</span></span><span class="badge" id="pendingBadge"></span></button>
-  <button type="button" class="home-btn" onclick="goScan('install')"><span class="ico">🔧</span><span><span class="t">התקנה חדשה</span><span class="d">סריקת לייבל ומסמך יצרן, רישום במאגר</span></span></button>
 </div>
 
 <!-- ממתינים לחתימה -->
@@ -1454,11 +1453,11 @@ function renderNotFound(serial, history, photos) {
   currentDoorForReport = { serial };
   const prev = (history || []).length;
   document.getElementById('doorResult').innerHTML = `<div class="door-box">
-    <h3>הדלת ${escHtml(serial)} לא רשומה במאגר</h3>
+    <h3>${escHtml(serial)} לא רשום במאגר</h3>
     <div class="door-sub">${prev ? 'נמצאו ' + prev + ' דוחות שירות קודמים עם המספר הזה.' : 'מה עושים איתה?'}</div>
     <div class="door-actions">
       <button type="button" class="primary" onclick="openInstall('install', {serial: currentDoorForReport.serial})">🔧 התקנה חדשה</button>
-      <button type="button" class="secondary" onclick="openInstall('existing', {serial: currentDoorForReport.serial})">📋 רישום דלת קיימת</button>
+      <button type="button" class="secondary" onclick="openInstall('existing', {serial: currentDoorForReport.serial})">📋 רישום דלת / מוצר קיים</button>
     </div>
     <div class="door-actions"><button type="button" class="secondary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות בלי רישום</button></div>
     ${prev || (photos || []).length ? historyHtml(null, history, photos) : ''}
