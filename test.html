@@ -265,6 +265,8 @@
   .pend-age { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .pend-item.late .pend-age { color: #c62828; font-weight: 700; }
   .pend-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .manuals { margin-top: 14px; }
+  .manual-link { display: block; background: var(--white); border: 1.5px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 8px; color: var(--navy); font-weight: 700; text-decoration: none; }
   .serial-link { color: var(--primary, #1f3b6e); font-weight: 700; direction: ltr; unicode-bidi: embed; text-decoration: underline; }
   .pend-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
   .pend-actions button, .pend-actions a { flex: 1; min-width: 80px; text-align: center; padding: 9px 6px; border-radius: 8px; font-size: 14px; font-family: inherit; font-weight: 700; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--navy); text-decoration: none; }
@@ -1393,7 +1395,7 @@ async function lookupDoor() {
       if (!r.found) { openInstall('install', { serial }); return; }
       setMsg(st, 'הדלת ' + serial + ' כבר רשומה במאגר. אפשר לעדכן את הפרטים שלה.', 'err');
     }
-    if (r.found) renderDoor(r.door, r.history, r.photos); else renderNotFound(serial, r.history, r.photos);
+    if (r.found) renderDoor(r.door, r.history, r.photos, r.manuals); else renderNotFound(serial, r.history, r.photos);
   } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
 }
 
@@ -1434,7 +1436,13 @@ function historyHtml(door, history, photos) {
     (items.length ? items.join('') : `<div class="serial-hint">אין עדיין היסטוריה ${door && door.productType ? 'למוצר הזה' : 'לדלת הזו'}.</div>`) + '</div>';
 }
 
-function renderDoor(door, history, photos) {
+// מדריכים למוצר: מגיעים מהשרת לפי יצרן / דגם / סוג מוצר (גיליון "מדריכים")
+function manualsHtml(manuals) {
+  if (!manuals || !manuals.length) return '';
+  return `<div class="manuals"><div class="hist-title">📘 מדריכים</div>` +
+    manuals.map(m => /^https?:\/\//.test(m.url) ? `<a class="manual-link" href="${escHtml(m.url)}" target="_blank" rel="noopener">📄 ${escHtml(m.title || 'מדריך')}</a>` : '').join('') + `</div>`;
+}
+function renderDoor(door, history, photos, manuals) {
   currentDoorForReport = door;
   const box = document.getElementById('doorResult');
   box.innerHTML = `<div class="door-box">
@@ -1447,6 +1455,7 @@ function renderDoor(door, history, photos) {
       <button type="button" class="secondary" onclick="showQrLabel(currentDoorForReport)">🏷 מדבקת QR</button>
     </div>
     ${historyHtml(door, history, photos)}
+    ${manualsHtml(manuals)}
   </div>`;
   // מוצר שאינו דלת (מכונת שרינק, רמפה...) — הכותרת לא אומרת "דלת"
   const t = document.getElementById('headerTitle'); if (t) t.textContent = door.productType ? 'כרטיס מוצר' : VIEW_TITLES.scan;
