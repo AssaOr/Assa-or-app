@@ -266,6 +266,7 @@
   .pend-item.late .pend-age { color: #c62828; font-weight: 700; }
   .pend-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
   .manuals { margin-top: 14px; }
+  .manual-more { margin-top: 8px; } .manual-more summary { cursor: pointer; font-weight: 700; color: var(--navy); padding: 8px 2px; }
   .manual-link { display: block; background: var(--white); border: 1.5px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 8px; color: var(--navy); font-weight: 700; text-decoration: none; }
   .serial-link { color: var(--primary, #1f3b6e); font-weight: 700; direction: ltr; unicode-bidi: embed; text-decoration: underline; }
   .pend-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
@@ -1437,8 +1438,10 @@ function historyHtml(door, history, photos) {
 // מדריכים למוצר: מגיעים מהשרת לפי יצרן / דגם / סוג מוצר (גיליון "מדריכים")
 function manualsHtml(manuals) {
   if (!manuals || !manuals.length) return '';
-  return `<div class="manuals"><div class="hist-title">📘 מדריכים</div>` +
-    manuals.map(m => /^https?:\/\//.test(m.url) ? `<a class="manual-link" href="${escHtml(m.url)}" target="_blank" rel="noopener">📄 ${escHtml(m.title || 'מדריך')}</a>` : '').join('') + `</div>`;
+  const link = m => /^https?:\/\//.test(m.url) ? `<a class="manual-link" href="${escHtml(m.url)}" target="_blank" rel="noopener">📄 ${escHtml(m.title || 'מדריך')}</a>` : '';
+  const main = manuals.filter(m => m.cat !== 'בקר'), ctl = manuals.filter(m => m.cat === 'בקר');
+  return `<div class="manuals"><div class="hist-title">📘 מדריכים</div>` + main.map(link).join('') +
+    (ctl.length ? `<details class="manual-more"><summary>🎛️ בקרים ואביזרים (${ctl.length})</summary>${ctl.map(link).join('')}</details>` : '') + `</div>`;
 }
 function renderDoor(door, history, photos, manuals) {
   currentDoorForReport = door;
