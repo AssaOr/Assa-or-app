@@ -3629,8 +3629,9 @@ async function svUploadDoor(d, onStep) {
   const one = async ([p, idx]) => {
     try {
       const r = await sheetsPost(Object.assign({ action: 'surveyPhoto', idx: String(idx), fileBase64: await blobToBase64(p.blob) }, meta));
-      if (!r || r.error || !r.url) throw new Error((r && r.error) || 'אין חיבור');
-      p.uploaded = { url: r.url, fileId: r.fileId || '', folderUrl: r.folderUrl || '' };
+      if (!r || r.error || !(r.url || r.label)) throw new Error((r && r.error) || 'אין חיבור');
+      // r.label — השרת זיהה לייבל, קרא אותו ולא שמר את התמונה
+      p.uploaded = r.label ? { label: true, url: '', serial: r.serial || '' } : { url: r.url, fileId: r.fileId || '', folderUrl: r.folderUrl || '' };
       folderUrl = folderUrl || r.folderUrl || '';
       svPut(d);
     } catch (e) { console.log('survey photo failed', e); failed++; d.lastErr = e.message; }
@@ -3640,8 +3641,19 @@ async function svUploadDoor(d, onStep) {
   await Promise.all([0, 1, 2].map(async () => { while (todo.length) await one(todo.shift()); }));
   if (failed) throw new Error(failed + ' תמונות לא עלו: ' + (d.lastErr || 'אין חיבור'));
   const r = await sheetsPost(Object.assign({ action: 'surveySave', tech: localStorage.getItem('assaor_tech_name') || '', folderUrl,
-    photos: JSON.stringify(d.photos.map(p => p.uploaded.url)) }, meta, { date: d.takenAt || svNowStr() }));
+    photos: JSON.stringify(d.photos.map(p => p.uploaded.url).filter(Boolean)) }, meta, { date: d.takenAt || svNowStr() }));
   if (!r || r.error || !r.ok) throw new Error((r && r.error) || 'אין חיבור לשרת');
+  return r;
+}
+// סיכום הרישום במאגר אחרי העלאה
+function svRegSummary(res) {
+  if (!res.length) return '';
+  const added = res.filter(x => x.r.created), had = res.filter(x => /^כבר קיימת/.test(x.r.status || '')), bad = res.filter(x => !x.r.created && !/^(כבר קיימת|נוספה)/.test(x.r.status || ''));
+  const parts = [];
+  if (added.length) parts.push('🚪 ' + added.length + ' נוספו למאגר הדלתות');
+  if (had.length) parts.push(had.length + ' כבר היו במאגר');
+  if (bad.length) parts.push('⚠ ' + bad.map(x => x.name + ': ' + (x.r.status || 'לא נרשמה')).join(' · '));
+  return parts.join('. ');
 }
 async function svUpload() {
   if (svBusy || !svDoors.length) return;
@@ -3649,6 +3661,7 @@ async function svUpload() {
   svBusy = true; bgUploads++;
   document.getElementById('svSavedNote').hidden = true;
   let ok = 0, bad = 0, lastErr = '';
+  const regs = [];
   const list = svDoors.slice();
   for (let i = 0; i < list.length; i++) {
     const d = list[i];
@@ -3656,7 +3669,8 @@ async function svUpload() {
     const tick = () => { setMsg(msg, 'מעלה דלת ' + (i + 1) + ' מתוך ' + list.length + '... אל תסגור את האפליקציה'); svRenderList(); };
     tick();
     try {
-      await svUploadDoor(d, tick);
+      const sr = await svUploadDoor(d, tick);
+      regs.push({ name: d.doorName, r: sr || {} });
       ok++;
       svDoors = svDoors.filter(x => x !== d);
       d.photos.forEach(p => URL.revokeObjectURL(p.url));
@@ -3669,8 +3683,9 @@ async function svUpload() {
   }
   svBusy = false; bgUploads--;
   svRenderList();
-  if (!svDoors.length) setMsg(msg, '✓ ' + ok + ' דלתות הועלו לגיליון "תיעוד דלתות"', 'ok');
-  else setMsg(msg, (ok ? '✓ ' + ok + ' הועלו. ' : '') + '⚠ ' + svDoors.length + ' לא הועלו (' + lastErr + '). הן שמורות בטלפון, לחץ שוב "העלה" כשיש קליטה.', 'err');
+  const sum = svRegSummary(regs);
+  if (!svDoors.length) setMsg(msg, '✓ ' + ok + ' דלתות הועלו לגיליון "תיעוד דלתות"' + (sum ? '. ' + sum : ''), 'ok');
+  else setMsg(msg, (ok ? '✓ ' + ok + ' הועלו. ' + (sum ? sum + '. ' : '') : '') + '⚠ ' + svDoors.length + ' לא הועלו (' + lastErr + '). הן שמורות בטלפון, לחץ שוב "העלה" כשיש קליטה.', 'err');
 }
 document.addEventListener('visibilitychange', () => {
   if (currentView !== 'survey' || svStep !== 'cam') return;
