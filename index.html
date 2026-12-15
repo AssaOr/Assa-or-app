@@ -299,6 +299,57 @@
   .pend-actions .danger { color: #c62828; }
   .pend-empty { text-align: center; color: var(--muted); padding: 30px 10px; }
   .pend-h { font-size: 13px; font-weight: 700; color: var(--pink); margin: 16px 2px 8px; }
+  /* ── תיעוד דלתות באתר ── */
+  #surveyView { position: fixed; inset: 0; z-index: 4000; background: #000; display: none; flex-direction: column; }
+  body[data-view="survey"] #surveyView { display: flex; }
+  body[data-view="survey"] { overflow: hidden; }
+  .sv-step { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .sv-step.on { display: flex; }
+  #svCam { position: relative; background: #000; }
+  #svCam video { flex: 1; width: 100%; min-height: 0; object-fit: cover; background: #000; }
+  #svFlash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .sv-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: linear-gradient(#000a, #0000); color: #fff; }
+  .sv-top .hint { flex: 1; text-align: center; font-weight: 700; font-size: 14px; text-shadow: 0 1px 3px #000; }
+  .sv-round { background: #0008; color: #fff; border: 1px solid #fff5; border-radius: 20px; padding: 8px 12px; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .sv-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; min-height: 76px; background: #111; }
+  .sv-thumb { position: relative; flex: 0 0 60px; height: 60px; border-radius: 8px; overflow: hidden; border: 2px solid #fff3; }
+  .sv-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .sv-thumb button { position: absolute; top: 0; left: 0; width: 24px; height: 24px; border: none; border-radius: 0 0 8px 0; background: #000b; color: #fff; font-size: 13px; padding: 0; cursor: pointer; }
+  .sv-thumbs .empty { color: #fff8; font-size: 13px; align-self: center; }
+  .sv-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: #111; }
+  .sv-bar .side { flex: 1; display: flex; }
+  .sv-bar .side.end { justify-content: flex-end; }
+  .sv-shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: #e6007e; cursor: pointer; flex-shrink: 0; }
+  .sv-shutter:active { transform: scale(.92); }
+  .sv-ok { background: #fff; color: var(--navy); border: none; border-radius: 12px; padding: 13px 16px; font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .sv-ok:disabled { opacity: .35; }
+  .sv-ghost { background: #333; color: #fff; border: none; border-radius: 12px; padding: 13px 14px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .sv-camerr { position: absolute; inset: 70px 20px auto; color: #fff; text-align: center; font-weight: 700; line-height: 1.5; }
+  .sv-camerr button { margin-top: 12px; }
+  .sv-page { background: var(--gray); overflow-y: auto; padding: calc(12px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); color: var(--text); }
+  .sv-page h2 { font-size: 18px; color: var(--navy); margin: 4px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sv-page .sv-thumbs { background: transparent; padding: 0 0 10px; min-height: 0; }
+  .sv-page .field { position: relative; margin-bottom: 14px; }
+  .sv-page label { display: block; font-weight: 700; font-size: 14px; color: var(--navy); margin-bottom: 6px; }
+  .sv-page input { width: 100%; box-sizing: border-box; padding: 14px 12px; font-size: 17px; font-family: inherit; border: 1.5px solid var(--border); border-radius: 10px; background: #fff; }
+  .sv-page input.bad { border-color: #e53935; background: #fff5f5; }
+  .sv-btn { display: block; width: 100%; padding: 15px; margin-top: 10px; border-radius: 12px; border: 1.5px solid var(--navy); background: #fff; color: var(--navy); font-family: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+  .sv-btn.primary { background: var(--navy); color: #fff; }
+  .sv-btn.pink { background: #e6007e; border-color: #e6007e; color: #fff; }
+  .sv-btn:disabled { opacity: .5; }
+  .sv-link { background: none; border: none; color: var(--navy); font-family: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 4px; }
+  .sv-list { background: #fff; border: 1.5px solid var(--border); border-radius: 12px; margin: 8px 0 6px; }
+  .sv-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--border); }
+  .sv-row:first-child { border-top: none; }
+  .sv-row img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+  .sv-row .tx { flex: 1; min-width: 0; font-size: 14px; }
+  .sv-row .tx strong { display: block; color: var(--navy); font-size: 15px; }
+  .sv-row .tx span { color: var(--muted); font-size: 12px; }
+  .sv-row .st { font-size: 13px; white-space: nowrap; }
+  .sv-row .del { background: none; border: none; font-size: 18px; cursor: pointer; color: #b00; padding: 4px; }
+  .sv-msg { font-size: 14px; font-weight: 700; margin: 10px 0; min-height: 18px; }
+  .sv-msg.ok { color: #2e7d32; } .sv-msg.err { color: #c62828; }
+  .sv-saved { background: #e8f5e9; color: #2e7d32; border-radius: 10px; padding: 10px 12px; font-weight: 800; margin-bottom: 8px; }
 </style>
 
 <link rel="manifest" href="manifest.json">
@@ -354,8 +405,54 @@
 <div id="homeView">
   <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת / מוצר</span><span class="d">כרטיס והיסטוריית שירות · לא רשום? התקנה חדשה או רישום</span></span></button>
   <div class="cust-search"><span class="ico">🔎</span><input type="search" id="homeCustSearch" placeholder="חיפוש לפי לקוח..." autocomplete="off" enterkeyhint="search"><div class="autocomplete-list" id="homeCustDropdown" style="display:none;"></div></div>
+  <button type="button" class="home-btn" onclick="openSurvey()"><span class="ico">📸</span><span><span class="t">תיעוד דלתות באתר</span><span class="d">צילום לייבל ודלת · לקוח ושם דלת · העלאה בסוף הסשן</span></span></button>
   <button type="button" class="home-btn" onclick="setView('report')"><span class="ico">📝</span><span><span class="t">דוח שירות</span><span class="d">תעודת משלוח / שירות ללקוח</span></span><span class="badge" id="reportBadge"></span></button>
   <button type="button" class="home-btn" onclick="openPending()"><span class="ico">✍️</span><span><span class="t">ממתינים לחתימה</span><span class="d">דוחות שנשלחו ללקוח לחתימה מרחוק</span></span><span class="badge" id="pendingBadge"></span></button>
+</div>
+
+<!-- תיעוד דלתות באתר: מצלמה ← לקוח ושם דלת ← דלת הבאה / העלאה. הכל נשמר בטלפון עד ההעלאה -->
+<div id="surveyView">
+  <div class="sv-step" id="svCam">
+    <video id="svVideo" playsinline muted autoplay></video>
+    <div id="svFlash"></div>
+    <div class="sv-top">
+      <button type="button" class="sv-round" onclick="svExit()">✕</button>
+      <div class="hint" id="svCamHint">צלם את הלייבל ואת הדלת</div>
+      <button type="button" class="sv-round" id="svSessBtn" onclick="svShowChoice()" style="visibility:hidden"></button>
+    </div>
+    <div class="sv-camerr" id="svCamErr" hidden></div>
+    <div class="sv-thumbs" id="svCamThumbs"></div>
+    <div class="sv-bar">
+      <div class="side"><button type="button" class="sv-ghost" onclick="svFromFiles(false)">🖼 גלריה</button></div>
+      <button type="button" class="sv-shutter" id="svShutter" onclick="svShoot()" aria-label="צלם"></button>
+      <div class="side end"><button type="button" class="sv-ok" id="svOkBtn" onclick="svConfirmPhotos()" disabled>אישור ✓</button></div>
+    </div>
+  </div>
+
+  <div class="sv-step sv-page" id="svDetails">
+    <h2><span>פרטי הדלת</span><button type="button" class="sv-link" onclick="svShowCam()">📷 עוד תמונות</button></h2>
+    <div class="sv-thumbs" id="svDetThumbs"></div>
+    <div class="field">
+      <label for="svCustomer">שם לקוח</label>
+      <input type="text" id="svCustomer" autocomplete="off" placeholder="הקלד שם לקוח..." enterkeyhint="next">
+      <div class="autocomplete-list" id="svCustDropdown" style="display:none;"></div>
+    </div>
+    <div class="field">
+      <label for="svDoorName">שם הדלת</label>
+      <input type="text" id="svDoorName" autocomplete="off" placeholder="למשל: חדר קירור 2, רמפה צפונית" enterkeyhint="done">
+    </div>
+    <div class="sv-msg" id="svDetMsg"></div>
+    <button type="button" class="sv-btn primary" onclick="svDetailsNext()">הבא ←</button>
+  </div>
+
+  <div class="sv-step sv-page" id="svChoice">
+    <h2><span>דלתות בסשן</span><button type="button" class="sv-link" onclick="svExit()">יציאה</button></h2>
+    <div class="sv-saved" id="svSavedNote" hidden></div>
+    <div class="sv-list" id="svList"></div>
+    <div class="sv-msg" id="svUpMsg"></div>
+    <button type="button" class="sv-btn pink" id="svNextBtn" onclick="svNextDoor()">📷 דלת הבאה</button>
+    <button type="button" class="sv-btn primary" id="svUploadBtn" onclick="svUpload()">⬆ העלה לגיליון</button>
+  </div>
 </div>
 
 <!-- ממתינים לחתימה -->
@@ -1864,13 +1961,14 @@ addDoor();
 // מסכים: בית / סריקה / התקנה / דוח
 // כפתור "אחורה" בטלפון חוזר מסך אחד אחורה. ?mode=report|install|scan פותח ישר מסך (קיצורי דרך באייקון)
 // ==========================================
-const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת / מוצר', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה', customer: 'כרטיס לקוח' };
+const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת / מוצר', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה', customer: 'כרטיס לקוח', survey: 'תיעוד דלתות' };
 let currentView = 'home', scanIntent = '';
 function setView(v, replace) {
   if (!VIEW_TITLES[v]) v = 'home';
   if (document.body.classList.contains('public')) v = 'scan'; // מבקר בלי קוד — נשאר בכרטיס הדלת
   if (v === currentView && !replace) return;
   currentView = v;
+  if (v !== 'survey') svStopCam(); // יוצאים מתיעוד הדלתות → המצלמה נסגרת
   document.body.dataset.view = v;
   document.getElementById('headerTitle').textContent = VIEW_TITLES[v];
   if (v === 'home') { updateReportBadge(); refreshPendingBadge(); }
@@ -1912,6 +2010,7 @@ window.addEventListener('popstate', e => {
   if (currentView === 'install' && v !== 'install') { document.getElementById('installCard').style.display = 'none'; installDoc = null; }
   currentView = '';  // כדי ש-setView לא ידלג
   setView(v, true);
+  if (v === 'survey') openSurvey();
 });
 // ==========================================
 // סורק QR חי (מצלמה). בלי QR → צילום לייבל יצרן ו-OCR כמו קודם
@@ -2261,6 +2360,7 @@ function startReportForCustomerDoor(i) {
   else if (m === 'report') setView('report');
   else if (m === 'pending') openPending();
   else if (m === 'customer') setView('customer');
+  else if (m === 'survey') openSurvey();
   if (!PUBLIC_VISIT) setTimeout(refreshPendingBadge, 6000); // בדרך כלל כבר הגיע עם bootstrap
 })();
 
@@ -3292,6 +3392,288 @@ async function initDrafts() {
   } else if (ins) await draftDel('install');
   draftReady.install = true;
 }
+
+// ==========================================
+// תיעוד דלתות באתר (?mode=survey)
+// מצלמה → אישור → לקוח + שם דלת → דלת הבאה / העלאה. כל דלת נשמרת ב-IndexedDB בטלפון
+// (גם בלי קליטה), ורק בסוף הסשן הכל עולה: התמונות לתיקיית הלקוח ב-Drive ושורה לכל דלת בגיליון "תיעוד דלתות".
+// ==========================================
+var SV_MAX_PHOTOS = 30;
+var svStream = null, svCur = null, svDoors = [], svBusy = false, svStep = 'cam', svDbP = null, svNoDb = false;
+function svDb() {
+  if (svDbP) return svDbP;
+  svDbP = new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('no idb')); return; }
+    const r = indexedDB.open('assaor_survey', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('doors', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  svDbP.catch(() => { svNoDb = true; });
+  return svDbP;
+}
+async function svTx(mode, fn) {
+  const db = await svDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('doors', mode), st = tx.objectStore('doors');
+    let out; const r = fn(st); if (r) r.onsuccess = () => { out = r.result; };
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  });
+}
+function svPut(d) {
+  const rec = Object.assign({}, d, { photos: d.photos.map(p => ({ blob: p.blob, uploaded: p.uploaded || null })) });
+  return svTx('readwrite', st => st.put(rec)).catch(e => { console.log('survey save failed', e); svNoDb = true; });
+}
+function svDel(id) { return svTx('readwrite', st => st.delete(id)).catch(() => {}); }
+async function svLoadAll() {
+  try {
+    const all = (await svTx('readonly', st => st.getAll())) || [];
+    all.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    all.forEach(d => d.photos.forEach(p => { p.url = URL.createObjectURL(p.blob); }));
+    return all;
+  } catch (e) { svNoDb = true; return []; }
+}
+function svNewId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function svNewDoor() { return { id: svNewId(), createdAt: Date.now(), status: 'draft', customer: '', doorName: '', photos: [] }; }
+function svNowStr() { const d = new Date(); return d.toLocaleDateString('sv') + ' ' + d.toTimeString().slice(0, 5); }
+
+async function openSurvey() {
+  setView('survey');
+  if (!svCur) {
+    const all = await svLoadAll();
+    svDoors.forEach(d => d.photos.forEach(p => URL.revokeObjectURL(p.url)));
+    svDoors = all.filter(d => d.status === 'ready');
+    svCur = all.find(d => d.status === 'draft') || svNewDoor();
+    all.filter(d => d.status === 'draft' && d !== svCur).forEach(d => svDel(d.id));
+  }
+  svShowCam();
+}
+function svSetStep(s) {
+  svStep = s;
+  ['cam', 'details', 'choice'].forEach(k => document.getElementById('sv' + k[0].toUpperCase() + k.slice(1)).classList.toggle('on', k === s));
+  if (s === 'cam') svStartCam(); else svStopCam();
+}
+function svExit() { svStopCam(); goHome(); }
+
+// ── מצלמה ──
+async function svStartCam() {
+  svRenderCam();
+  if (svStream || currentView !== 'survey') return;
+  const err = document.getElementById('svCamErr');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { svCamFail(); return; }
+  try {
+    const s = await openBackCamera(1920, 1080);
+    if (currentView !== 'survey' || svStep !== 'cam' || document.visibilityState === 'hidden') { s.getTracks().forEach(t => t.stop()); return; }
+    svStream = s;
+    const v = document.getElementById('svVideo'); v.srcObject = s; try { await v.play(); } catch (e) {}
+    err.hidden = true; document.getElementById('svShutter').style.visibility = '';
+  } catch (e) { svCamFail(); }
+}
+function svCamFail() {
+  const err = document.getElementById('svCamErr');
+  err.innerHTML = 'אין גישה למצלמה באפליקציה.<br><button type="button" class="sv-ok" onclick="svFromFiles(true)">📷 צלם עם מצלמת הטלפון</button>';
+  err.hidden = false; document.getElementById('svShutter').style.visibility = 'hidden';
+}
+function svStopCam() {
+  if (svStream) { svStream.getTracks().forEach(t => t.stop()); svStream = null; }
+  const v = document.getElementById('svVideo'); if (v) v.srcObject = null;
+}
+function svShoot() {
+  const v = document.getElementById('svVideo');
+  if (!v.videoWidth || !svCur) return;
+  if (svCur.photos.length >= SV_MAX_PHOTOS) { alert('אפשר עד ' + SV_MAX_PHOTOS + ' תמונות לדלת'); return; }
+  const k = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight));
+  const cv = document.createElement('canvas'); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
+  cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+  const fl = document.getElementById('svFlash'); fl.style.transition = 'none'; fl.style.opacity = '.7';
+  requestAnimationFrame(() => { fl.style.transition = 'opacity .25s'; fl.style.opacity = '0'; });
+  if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+  cv.toBlob(b => { if (b) svAddPhoto(b); }, 'image/jpeg', 0.82);
+}
+async function svFromFiles(camera) {
+  const files = await pickFiles(camera);
+  for (const f of files) {
+    if (!svCur || svCur.photos.length >= SV_MAX_PHOTOS) break;
+    try { svAddPhoto(await shrinkImage(f, 1600, 0.82)); } catch (e) { alert(e.message); }
+  }
+}
+function svAddPhoto(blob) {
+  svCur.photos.push({ blob, url: URL.createObjectURL(blob), uploaded: null });
+  svPut(svCur);
+  svRenderCam();
+}
+function svRemovePhoto(i) {
+  const p = svCur.photos.splice(i, 1)[0]; if (p) URL.revokeObjectURL(p.url);
+  svPut(svCur); svRenderCam(); svRenderThumbs('svDetThumbs');
+}
+function svRenderThumbs(id) {
+  const box = document.getElementById(id); box.innerHTML = '';
+  if (!svCur.photos.length) { box.innerHTML = '<span class="empty">עדיין אין תמונות</span>'; return; }
+  svCur.photos.forEach((p, i) => {
+    const d = document.createElement('div'); d.className = 'sv-thumb';
+    d.innerHTML = '<img alt=""><button type="button" title="מחק">✕</button>';
+    d.querySelector('img').src = p.url;
+    d.querySelector('button').onclick = () => svRemovePhoto(i);
+    box.appendChild(d);
+  });
+  box.scrollLeft = id === 'svCamThumbs' ? -box.scrollWidth : 0;
+}
+function svRenderCam() {
+  if (!svCur) return;
+  svRenderThumbs('svCamThumbs');
+  const n = svCur.photos.length;
+  const ok = document.getElementById('svOkBtn'); ok.disabled = !n; ok.textContent = n ? 'אישור ✓ (' + n + ')' : 'אישור ✓';
+  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : 'צלם את הלייבל ואת הדלת';
+  const sb = document.getElementById('svSessBtn');
+  sb.textContent = '🚪 ' + svDoors.length; sb.style.visibility = svDoors.length ? 'visible' : 'hidden';
+}
+function svShowCam() { svSetStep('cam'); }
+
+// ── פרטי הדלת ──
+function svConfirmPhotos() {
+  if (!svCur.photos.length) return;
+  const c = document.getElementById('svCustomer'), n = document.getElementById('svDoorName');
+  c.value = svCur.customer || localStorage.getItem('assaor_survey_customer') || '';
+  n.value = svCur.doorName || '';
+  c.classList.remove('bad'); n.classList.remove('bad');
+  setMsg(document.getElementById('svDetMsg'), '');
+  svRenderThumbs('svDetThumbs');
+  svSetStep('details');
+  setTimeout(() => (c.value ? n : c).focus(), 50);
+}
+function svDetailsNext() {
+  const c = document.getElementById('svCustomer'), n = document.getElementById('svDoorName');
+  const cust = c.value.trim(), name = n.value.trim();
+  c.classList.toggle('bad', !cust); n.classList.toggle('bad', !name);
+  if (!cust || !name) { setMsg(document.getElementById('svDetMsg'), '⚠ חסר ' + (!cust ? 'שם לקוח' : 'שם דלת'), 'err'); return; }
+  if (!svCur.photos.length) { svShowCam(); return; }
+  localStorage.setItem('assaor_survey_customer', cust);
+  svCur.customer = cust; svCur.doorName = name; svCur.status = 'ready'; svCur.takenAt = svCur.takenAt || svNowStr();
+  if (!svDoors.includes(svCur)) svDoors.push(svCur);
+  svPut(svCur);
+  const saved = svCur;
+  svCur = svNewDoor();
+  svShowChoice(saved);
+}
+(function bindSvCustomer() {
+  const inp = document.getElementById('svCustomer'), dd = document.getElementById('svCustDropdown');
+  const show = () => {
+    const q = custNorm(inp.value);
+    const words = q ? q.split(' ') : [];
+    const list = custAllNames().filter(nm => { const k = custNorm(nm); return words.every(w => k.includes(w)); })
+      .sort((a, b) => (custNorm(a).startsWith(q) ? 0 : 1) - (custNorm(b).startsWith(q) ? 0 : 1)).slice(0, 8);
+    if (!q || !list.length || (list.length === 1 && custNorm(list[0]) === q)) { dd.style.display = 'none'; return; }
+    dd.innerHTML = '';
+    list.forEach(nm => {
+      const div = document.createElement('div'); div.className = 'autocomplete-item';
+      div.innerHTML = '<strong>' + escHtml(nm) + '</strong>';
+      div.addEventListener('mousedown', ev => ev.preventDefault());
+      div.onclick = () => { inp.value = nm; dd.style.display = 'none'; inp.classList.remove('bad'); document.getElementById('svDoorName').focus(); };
+      dd.appendChild(div);
+    });
+    dd.style.display = 'block';
+  };
+  inp.addEventListener('input', show);
+  inp.addEventListener('focus', () => { if (inp.value) inp.select(); });
+  inp.addEventListener('blur', () => setTimeout(() => { dd.style.display = 'none'; }, 150));
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dd.style.display = 'none'; document.getElementById('svDoorName').focus(); } });
+  document.getElementById('svDoorName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); svDetailsNext(); } });
+})();
+
+// ── דלת הבאה / העלאה ──
+function svShowChoice(saved) {
+  const note = document.getElementById('svSavedNote');
+  note.hidden = !saved || !saved.id;
+  if (saved && saved.id) note.textContent = '✓ ' + saved.doorName + ' נשמרה בטלפון' + (svNoDb ? ' (⚠ רק עד שהאפליקציה נסגרת)' : '');
+  setMsg(document.getElementById('svUpMsg'), '');
+  svRenderList();
+  svSetStep('choice');
+}
+function svRenderList() {
+  const box = document.getElementById('svList'); box.innerHTML = '';
+  if (!svDoors.length) box.innerHTML = '<div class="sv-row"><div class="tx">אין דלתות שמחכות להעלאה</div></div>';
+  svDoors.forEach(d => {
+    const r = document.createElement('div'); r.className = 'sv-row';
+    const up = d.photos.filter(p => p.uploaded).length;
+    r.innerHTML = '<img alt=""><div class="tx"><strong></strong><span></span></div><span class="st"></span><button type="button" class="del" title="מחק">🗑</button>';
+    r.querySelector('img').src = d.photos[0] ? d.photos[0].url : '';
+    r.querySelector('strong').textContent = d.doorName;
+    r.querySelector('.tx span').textContent = d.customer + ' · ' + d.photos.length + ' תמונות';
+    r.querySelector('.st').textContent = d.upState === 'err' ? '⚠' : d.upState === 'busy' ? '⏳ ' + up + '/' + d.photos.length : '';
+    r.querySelector('.del').onclick = () => svDeleteDoor(d);
+    if (svBusy) r.querySelector('.del').disabled = true;
+    box.appendChild(r);
+  });
+  const ub = document.getElementById('svUploadBtn');
+  ub.textContent = '⬆ העלה לגיליון (' + svDoors.length + ' דלתות)';
+  ub.disabled = svBusy || !svDoors.length;
+  document.getElementById('svNextBtn').disabled = svBusy;
+}
+async function svDeleteDoor(d) {
+  if (svBusy || !confirm('למחוק את "' + d.doorName + '" ואת ' + d.photos.length + ' התמונות שלה?')) return;
+  svDoors = svDoors.filter(x => x !== d);
+  d.photos.forEach(p => URL.revokeObjectURL(p.url));
+  await svDel(d.id);
+  svRenderList(); document.getElementById('svSavedNote').hidden = true;
+}
+function svNextDoor() { if (!svCur) svCur = svNewDoor(); svShowCam(); }
+
+async function svUploadDoor(d, onStep) {
+  const meta = { doorId: d.id, customer: d.customer, doorName: d.doorName, date: (d.takenAt || svNowStr()).slice(0, 10) };
+  let folderUrl = '';
+  const todo = [];
+  d.photos.forEach((p, i) => { if (p.uploaded) folderUrl = folderUrl || p.uploaded.folderUrl; else todo.push([p, i + 1]); });
+  let failed = 0;
+  const one = async ([p, idx]) => {
+    try {
+      const r = await sheetsPost(Object.assign({ action: 'surveyPhoto', idx: String(idx), fileBase64: await blobToBase64(p.blob) }, meta));
+      if (!r || r.error || !r.url) throw new Error((r && r.error) || 'אין חיבור');
+      p.uploaded = { url: r.url, fileId: r.fileId || '', folderUrl: r.folderUrl || '' };
+      folderUrl = folderUrl || r.folderUrl || '';
+      svPut(d);
+    } catch (e) { console.log('survey photo failed', e); failed++; d.lastErr = e.message; }
+    onStep();
+  };
+  if (todo.length) await one(todo.shift()); // הראשונה לבד — יוצרת את התיקייה
+  await Promise.all([0, 1, 2].map(async () => { while (todo.length) await one(todo.shift()); }));
+  if (failed) throw new Error(failed + ' תמונות לא עלו: ' + (d.lastErr || 'אין חיבור'));
+  const r = await sheetsPost(Object.assign({ action: 'surveySave', tech: localStorage.getItem('assaor_tech_name') || '', folderUrl,
+    photos: JSON.stringify(d.photos.map(p => p.uploaded.url)) }, meta, { date: d.takenAt || svNowStr() }));
+  if (!r || r.error || !r.ok) throw new Error((r && r.error) || 'אין חיבור לשרת');
+}
+async function svUpload() {
+  if (svBusy || !svDoors.length) return;
+  const msg = document.getElementById('svUpMsg');
+  svBusy = true; bgUploads++;
+  document.getElementById('svSavedNote').hidden = true;
+  let ok = 0, bad = 0, lastErr = '';
+  const list = svDoors.slice();
+  for (let i = 0; i < list.length; i++) {
+    const d = list[i];
+    d.upState = 'busy'; d.lastErr = '';
+    const tick = () => { setMsg(msg, 'מעלה דלת ' + (i + 1) + ' מתוך ' + list.length + '... אל תסגור את האפליקציה'); svRenderList(); };
+    tick();
+    try {
+      await svUploadDoor(d, tick);
+      ok++;
+      svDoors = svDoors.filter(x => x !== d);
+      d.photos.forEach(p => URL.revokeObjectURL(p.url));
+      await svDel(d.id);
+    } catch (e) {
+      bad++; lastErr = e.message; d.upState = 'err';
+      if (/unauthorized|קוד טכנאי/.test(e.message)) break;
+    }
+    svRenderList();
+  }
+  svBusy = false; bgUploads--;
+  svRenderList();
+  if (!svDoors.length) setMsg(msg, '✓ ' + ok + ' דלתות הועלו לגיליון "תיעוד דלתות"', 'ok');
+  else setMsg(msg, (ok ? '✓ ' + ok + ' הועלו. ' : '') + '⚠ ' + svDoors.length + ' לא הועלו (' + lastErr + '). הן שמורות בטלפון, לחץ שוב "העלה" כשיש קליטה.', 'err');
+}
+document.addEventListener('visibilitychange', () => {
+  if (currentView !== 'survey' || svStep !== 'cam') return;
+  if (document.visibilityState === 'hidden') svStopCam(); else svStartCam();
+});
 
 // מאזינים: כל הקלדה / בחירה / לחיצה / חתימה בטופס → שמירה
 ['input', 'change', 'click', 'touchend', 'mouseup'].forEach(ev => {

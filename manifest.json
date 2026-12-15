@@ -19,6 +19,17 @@
   ],
   "shortcuts": [
     {
+      "name": "תיעוד דלתות באתר",
+      "short_name": "תיעוד דלתות",
+      "url": "./index.html?mode=survey",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "דוח שירות",
       "short_name": "דוח שירות",
       "url": "./index.html?mode=report",
