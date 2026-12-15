@@ -256,6 +256,30 @@
   /* ── ממתינים לחתימה ── */
   body[data-view="pending"] #homeView, body[data-view="pending"] #scanCard, body[data-view="pending"] #installCard, body[data-view="pending"] #reportView { display: none !important; }
   body:not([data-view="pending"]) #pendingView { display: none; }
+  /* ── חיפוש לפי לקוח / כרטיס לקוח ── */
+  body[data-view="customer"] #homeView, body[data-view="customer"] #scanCard, body[data-view="customer"] #installCard, body[data-view="customer"] #reportView, body[data-view="customer"] #pendingView { display: none !important; }
+  body:not([data-view="customer"]) #customerView { display: none; }
+  body.public #customerView { display: none !important; }
+  #customerView { padding: 14px 14px 20px; max-width: 680px; margin: 0 auto; }
+  .cust-search { position: relative; margin: 0 0 12px; }
+  .cust-search input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 14px; padding: 15px 46px 15px 14px; font-size: 16px; font-family: inherit; background: var(--white); box-shadow: var(--shadow); color: var(--text); }
+  .cust-search input:focus { outline: none; border-color: var(--cyan); }
+  .cust-search .ico { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 20px; pointer-events: none; }
+  .cust-search .autocomplete-list { border-radius: 0 0 12px 12px; max-height: 260px; }
+  .cust-head { background: var(--white); border: 1.5px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); }
+  .cust-head h3 { margin: 0; font-size: 18px; color: var(--navy); }
+  .cust-head .sub { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: pre-line; }
+  .cust-head .door-actions { margin-top: 10px; }
+  .cust-count { font-size: 13px; font-weight: 700; color: var(--navy); margin: 4px 2px 8px; }
+  .cust-door { display: flex; align-items: center; gap: 10px; background: var(--white); border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; box-shadow: var(--shadow); cursor: pointer; }
+  .cust-door:active { transform: scale(.99); }
+  .cust-door .main { flex: 1; min-width: 0; }
+  .cust-door .t { font-size: 15px; font-weight: 800; color: var(--navy); }
+  .cust-door .sn { font-size: 13px; direction: ltr; text-align: right; color: var(--text); }
+  .cust-door .d { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .cust-door .tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 8px; padding: 1px 7px; background: #fff3e0; color: #8a5300; margin-right: 4px; }
+  .cust-door .go { border: 1.5px solid var(--border); background: #fff; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; font-weight: 700; color: var(--navy); cursor: pointer; flex-shrink: 0; }
+  .cust-empty { text-align: center; color: var(--muted); font-size: 14px; padding: 18px 8px; }
   #pendingView { padding: 14px 14px 20px; max-width: 680px; margin: 0 auto; }
   .pend-item { background: var(--white); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
   .pend-item.late { border-color: #e57373; }
@@ -329,12 +353,19 @@
 <!-- מסך הבית -->
 <div id="homeView">
   <button type="button" class="home-btn" onclick="goScan('')"><span class="ico">📷</span><span><span class="t">סרוק דלת / מוצר</span><span class="d">כרטיס והיסטוריית שירות · לא רשום? התקנה חדשה או רישום</span></span></button>
+  <div class="cust-search"><span class="ico">🔎</span><input type="search" id="homeCustSearch" placeholder="חיפוש לפי לקוח..." autocomplete="off" enterkeyhint="search"><div class="autocomplete-list" id="homeCustDropdown" style="display:none;"></div></div>
   <button type="button" class="home-btn" onclick="setView('report')"><span class="ico">📝</span><span><span class="t">דוח שירות</span><span class="d">תעודת משלוח / שירות ללקוח</span></span><span class="badge" id="reportBadge"></span></button>
   <button type="button" class="home-btn" onclick="openPending()"><span class="ico">✍️</span><span><span class="t">ממתינים לחתימה</span><span class="d">דוחות שנשלחו ללקוח לחתימה מרחוק</span></span><span class="badge" id="pendingBadge"></span></button>
 </div>
 
 <!-- ממתינים לחתימה -->
 <div id="pendingView"><div id="pendingList"><div class="pend-empty">טוען...</div></div></div>
+
+<!-- כרטיס לקוח: כל הדלתות והמוצרים של הלקוח -->
+<div id="customerView">
+  <div class="cust-search"><span class="ico">🔎</span><input type="search" id="custSearch" placeholder="חיפוש לפי לקוח..." autocomplete="off" enterkeyhint="search"><div class="autocomplete-list" id="custDropdown" style="display:none;"></div></div>
+  <div id="custResult"><div class="cust-empty">הקלד שם לקוח ובחר מהרשימה</div></div>
+</div>
 
 <!-- סריקת דלת: לייבל / הקלדה → כרטיס דלת או רישום חדש -->
 <div class="card" id="scanCard">
@@ -1833,7 +1864,7 @@ addDoor();
 // מסכים: בית / סריקה / התקנה / דוח
 // כפתור "אחורה" בטלפון חוזר מסך אחד אחורה. ?mode=report|install|scan פותח ישר מסך (קיצורי דרך באייקון)
 // ==========================================
-const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת / מוצר', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה' };
+const VIEW_TITLES = { home: 'שירות והתקנות', scan: 'סריקת דלת / מוצר', install: 'התקנה', report: 'תעודת משלוח / שרות', pending: 'ממתינים לחתימה', customer: 'כרטיס לקוח' };
 let currentView = 'home', scanIntent = '';
 function setView(v, replace) {
   if (!VIEW_TITLES[v]) v = 'home';
@@ -2088,6 +2119,137 @@ async function openFromQrLink(sn) {
   } catch (e) {}
 }
 
+// ==========================================
+// חיפוש לפי לקוח → כרטיס לקוח עם כל הדלתות/המוצרים שלו
+// הנתונים מהשרת (פעולה customerDoors): גיליון "דלתות" + ביקורי שירות מ"דוח-דלתות" ו"דוחות"
+// ==========================================
+function custNorm(s) { return String(s ?? '').toLowerCase().replace(/["'״׳`]/g, '').replace(/\s+/g, ' ').trim(); }
+let custExtraNames = []; // שמות שהשרת הציע (למשל לקוח שמופיע רק בגיליון הדלתות)
+function custAllNames() {
+  const seen = new Set(), out = [];
+  getClientNames().concat(custExtraNames).forEach(n => { const k = custNorm(n); if (n && k && !seen.has(k)) { seen.add(k); out.push(n); } });
+  return out;
+}
+function custClientObj(name) {
+  const k = custNorm(name);
+  return allClients.find(c => typeof c === 'object' && custNorm(c.name) === k) || null;
+}
+function bindCustSearch(inputId, ddId) {
+  const inp = document.getElementById(inputId), dd = document.getElementById(ddId);
+  const show = () => {
+    const q = custNorm(inp.value);
+    if (!q) { dd.style.display = 'none'; return; }
+    const words = q.split(' ');
+    const list = custAllNames().filter(n => { const k = custNorm(n); return words.every(w => k.includes(w)); })
+      .sort((a, b) => (custNorm(a).startsWith(q) ? 0 : 1) - (custNorm(b).startsWith(q) ? 0 : 1)).slice(0, 10);
+    dd.innerHTML = '';
+    list.forEach(n => {
+      const c = custClientObj(n), div = document.createElement('div');
+      div.className = 'autocomplete-item';
+      div.innerHTML = `<strong>${escHtml(n)}</strong>${c && c.address ? '<span style="font-size:11px;color:#7a8599;display:block;">' + escHtml(c.address) + '</span>' : ''}`;
+      div.addEventListener('mousedown', ev => ev.preventDefault()); // שלא ייסגר לפני הלחיצה
+      div.onclick = () => { dd.style.display = 'none'; inp.blur(); openCustomer(n); };
+      dd.appendChild(div);
+    });
+    if (!list.length) dd.innerHTML = '<div class="autocomplete-item" style="color:var(--muted)">לא נמצא ברשימה. Enter לחיפוש בכל זאת</div>';
+    dd.style.display = 'block';
+  };
+  inp.addEventListener('input', show);
+  inp.addEventListener('focus', show);
+  inp.addEventListener('blur', () => setTimeout(() => { dd.style.display = 'none'; }, 150));
+  inp.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const q = inp.value.trim(); if (!q) return;
+    const names = custAllNames(), qn = custNorm(q), words = qn.split(' ');
+    const exact = names.find(n => custNorm(n) === qn);
+    const partial = names.filter(n => words.every(w => custNorm(n).includes(w)));
+    dd.style.display = 'none'; inp.blur();
+    openCustomer(exact || (partial.length === 1 ? partial[0] : q));
+  });
+}
+bindCustSearch('homeCustSearch', 'homeCustDropdown');
+bindCustSearch('custSearch', 'custDropdown');
+
+const custCache = {};
+let custCurrent = null;
+async function openCustomer(name) {
+  name = String(name || '').trim();
+  if (!name) return;
+  document.getElementById('homeCustSearch').value = '';
+  document.getElementById('custSearch').value = '';
+  setView('customer');
+  const box = document.getElementById('custResult'), key = custNorm(name);
+  custCurrent = { name, doors: [] };
+  if (custCache[key]) renderCustomer(custCache[key], true);
+  else box.innerHTML = custHeadHtml(name) + '<div class="cust-empty">טוען דלתות...</div>';
+  const r = await sheetsPost({ action: 'customerDoors', customer: name });
+  if (custNorm(custCurrent.name) !== key) return; // המשתמש כבר עבר ללקוח אחר
+  if (!r) { if (!custCache[key]) box.innerHTML = custHeadHtml(name) + '<div class="cust-empty">❌ אין חיבור לשרת. נסה שוב.</div>'; return; }
+  if (r.error) {
+    const old = /unknown action/i.test(r.error);
+    box.innerHTML = custHeadHtml(name) + `<div class="cust-empty">${old ? 'השרת עוד לא עודכן לחיפוש לפי לקוח.' : '❌ ' + escHtml(r.error)}</div>`;
+    return;
+  }
+  (r.suggestions || []).forEach(n => { if (!custExtraNames.includes(n)) custExtraNames.push(n); });
+  custCache[key] = r;
+  renderCustomer(r, false);
+}
+function custHeadHtml(name, r) {
+  const c = custClientObj(name);
+  const contacts = c ? clientContacts(c).map(x => [x.name, x.phone].filter(Boolean).join(' ')).join('\n') : '';
+  const sub = [c && c.address, contacts].filter(Boolean).join('\n');
+  return `<div class="cust-head"><h3>${escHtml(name)}</h3>${sub ? `<div class="sub">${escHtml(sub)}</div>` : ''}
+    <div class="door-actions"><button type="button" class="primary" onclick="startReportForCustomer()">📝 דוח שירות ללקוח</button></div></div>`;
+}
+function renderCustomer(r, stale) {
+  const name = r.customer || custCurrent.name;
+  custCurrent = { name, doors: r.doors || [] };
+  const doors = custCurrent.doors;
+  let html = custHeadHtml(name, r);
+  if (doors.length) {
+    html += `<div class="cust-count">${doors.length} דלתות ומוצרים${stale ? ' · מתעדכן...' : ''}</div>`;
+    html += doors.map((d, i) => {
+      const title = [d.productType, d.manufacturer, d.model].filter(Boolean).join(' · ') || 'דלת';
+      const last = d.lastDate ? 'שירות אחרון ' + d.lastDate.split('-').reverse().join('/') + (d.lastStatus ? ' · ' + d.lastStatus : '') : (d.installDate ? 'הותקנה ' + d.installDate : 'אין ביקורי שירות');
+      const visits = d.visits ? (d.visits === 1 ? ' · ביקור אחד' : ` · ${d.visits} ביקורים`) : '';
+      return `<div class="cust-door" onclick="openDoorCard(custCurrent.doors[${i}].serial)">
+        <div class="main"><div class="t">${escHtml(title)}${d.registered ? '' : '<span class="tag">לא רשומה</span>'}</div>
+          <div class="sn">${escHtml(d.serial)}</div>
+          <div class="d">${escHtml([d.location, last + visits].filter(Boolean).join(' · '))}</div></div>
+        <button type="button" class="go" onclick="event.stopPropagation();startReportForCustomerDoor(${i})">📝 דוח</button>
+      </div>`;
+    }).join('');
+  } else {
+    html += '<div class="cust-empty">לא נמצאו דלתות או מוצרים ללקוח הזה.</div>';
+  }
+  if (r.noSerialVisits) html += `<div class="cust-empty" style="padding-top:4px">${r.noSerialVisits === 1 ? 'ועוד ביקור שירות אחד' : 'ועוד ' + r.noSerialVisits + ' ביקורי שירות'} בדלתות בלי מספר סידורי.</div>`;
+  if (r.suggestions && r.suggestions.length) {
+    html += '<div class="cust-count">אולי התכוונת ל:</div>' + r.suggestions.map((n, i) =>
+      `<div class="cust-door" onclick="openCustomer(custCache[custNorm(custCurrent.name)].suggestions[${i}])"><div class="main"><div class="t">${escHtml(n)}</div></div></div>`).join('');
+  }
+  document.getElementById('custResult').innerHTML = html;
+}
+// דוח שירות ללקוח: ממלא את הלקוח אם הדוח עוד ריק
+function startReportForCustomer() {
+  if (!custCurrent) return;
+  setView('report');
+  const cn = document.getElementById('clientName');
+  if (!cn.value.trim()) {
+    const c = custClientObj(custCurrent.name);
+    cn.value = c ? c.name : custCurrent.name;
+    if (c) fillClientFields(c);
+    scheduleDraftSave('report');
+  }
+}
+function startReportForCustomerDoor(i) {
+  const d = custCurrent && custCurrent.doors[i];
+  if (!d) return;
+  if (d.registered) { startReportForDoor(Object.assign({}, d, { customer: custCurrent.name })); return; }
+  startReportForCustomer(); // דלת שלא רשומה במאגר: הלקוח מהכרטיס, והדלת בלי "רשומה"
+  startReportForDoor({ serial: d.serial, location: d.location, productType: d.productType });
+}
+
 (function initView() {
   const m = new URLSearchParams(location.search).get('mode');
   const dParam = new URLSearchParams(location.search).get('d');
@@ -2098,6 +2260,7 @@ async function openFromQrLink(sn) {
   else if (m === 'scan') goScan('');
   else if (m === 'report') setView('report');
   else if (m === 'pending') openPending();
+  else if (m === 'customer') setView('customer');
   if (!PUBLIC_VISIT) setTimeout(refreshPendingBadge, 6000); // בדרך כלל כבר הגיע עם bootstrap
 })();
 
