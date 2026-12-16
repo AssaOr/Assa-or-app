@@ -348,7 +348,9 @@
   .sv-row .tx strong { display: block; color: var(--navy); font-size: 15px; }
   .sv-row .tx span { color: var(--muted); font-size: 12px; }
   .sv-row .st { font-size: 13px; white-space: nowrap; }
-  .sv-row .del { background: none; border: none; font-size: 18px; cursor: pointer; color: #b00; padding: 4px; }
+  .sv-row .del, .sv-row .edit { background: none; border: none; font-size: 18px; cursor: pointer; color: #b00; padding: 4px; }
+  .sv-row .edit { color: var(--navy); }
+  .sv-row .tx, .sv-row img { cursor: pointer; }
   .sv-msg { font-size: 14px; font-weight: 700; margin: 10px 0; min-height: 18px; }
   .sv-msg.ok { color: #2e7d32; } .sv-msg.err { color: #c62828; }
   .sv-saved { background: #e8f5e9; color: #2e7d32; border-radius: 10px; padding: 10px 12px; font-weight: 800; margin-bottom: 8px; }
@@ -432,7 +434,7 @@
   </div>
 
   <div class="sv-step sv-page" id="svDetails">
-    <h2><span>פרטי הדלת</span><button type="button" class="sv-link" onclick="svShowCam()">📷 עוד תמונות</button></h2>
+    <h2><span id="svDetTitle">פרטי הדלת</span><span><button type="button" class="sv-link" id="svEditBack" onclick="svCancelEdit()" hidden>↩ לרשימה</button><button type="button" class="sv-link" onclick="svShowCam()">📷 עוד תמונות</button></span></h2>
     <div class="sv-thumbs" id="svDetThumbs"></div>
     <div class="field">
       <label for="svCustomer">שם לקוח</label>
@@ -3539,6 +3541,8 @@ function svConfirmPhotos() {
   n.value = svCur.doorName || '';
   c.classList.remove('bad'); n.classList.remove('bad');
   setMsg(document.getElementById('svDetMsg'), '');
+  document.getElementById('svDetTitle').textContent = svEditing ? 'עריכת דלת' : 'פרטי הדלת';
+  document.getElementById('svEditBack').hidden = !svEditing;
   svRenderThumbs('svDetThumbs');
   svSetStep('details');
   setTimeout(() => (c.value ? n : c).focus(), 50);
@@ -3554,7 +3558,7 @@ function svDetailsNext() {
   if (!svDoors.includes(svCur)) svDoors.push(svCur);
   svPut(svCur);
   const saved = svCur;
-  svCur = svNewDoor();
+  if (svEditing) svEndEdit(); else svCur = svNewDoor();
   svShowChoice(saved);
 }
 (function bindSvCustomer() {
@@ -3597,13 +3601,15 @@ function svRenderList() {
   svDoors.forEach(d => {
     const r = document.createElement('div'); r.className = 'sv-row';
     const up = d.photos.filter(p => p.uploaded).length;
-    r.innerHTML = '<img alt=""><div class="tx"><strong></strong><span></span></div><span class="st"></span><button type="button" class="del" title="מחק">🗑</button>';
+    r.innerHTML = '<img alt=""><div class="tx"><strong></strong><span></span></div><span class="st"></span><button type="button" class="edit" title="ערוך">✏️</button><button type="button" class="del" title="מחק">🗑</button>';
     r.querySelector('img').src = d.photos[0] ? d.photos[0].url : '';
     r.querySelector('strong').textContent = d.doorName;
     r.querySelector('.tx span').textContent = d.customer + ' · ' + d.photos.length + ' תמונות';
     r.querySelector('.st').textContent = d.upState === 'err' ? '⚠' : d.upState === 'busy' ? '⏳ ' + up + '/' + d.photos.length : '';
     r.querySelector('.del').onclick = () => svDeleteDoor(d);
-    if (svBusy) r.querySelector('.del').disabled = true;
+    const ed = () => svEditDoor(d);
+    r.querySelector('.edit').onclick = ed; r.querySelector('.tx').onclick = ed; r.querySelector('img').onclick = ed;
+    if (svBusy) { r.querySelector('.del').disabled = true; r.querySelector('.edit').disabled = true; }
     box.appendChild(r);
   });
   const ub = document.getElementById('svUploadBtn');
@@ -3619,6 +3625,24 @@ async function svDeleteDoor(d) {
   svRenderList(); document.getElementById('svSavedNote').hidden = true;
 }
 function svNextDoor() { if (!svCur) svCur = svNewDoor(); svShowCam(); }
+// עריכת דלת שעוד לא הועלתה: שם, לקוח, הוספה ומחיקה של תמונות. הטיוטה הפתוחה (אם יש) נשמרת בצד וחוזרת אחרי העריכה
+var svEditing = null, svDraftAside = null;
+function svEditDoor(d) {
+  if (svBusy) return;
+  if (svCur && svCur !== d && !svEditing) svDraftAside = svCur;
+  svEditing = d; svCur = d;
+  svConfirmPhotos();
+}
+function svEndEdit() {
+  svEditing = null;
+  svCur = svDraftAside || svNewDoor(); svDraftAside = null;
+}
+function svCancelEdit() {
+  const d = svEditing; if (!d) return;
+  if (!d.photos.length) { svDoors = svDoors.filter(x => x !== d); svDel(d.id); } // נמחקו כל התמונות → הדלת יורדת מהרשימה
+  svEndEdit();
+  svShowChoice();
+}
 
 async function svUploadDoor(d, onStep) {
   const meta = { doorId: d.id, customer: d.customer, doorName: d.doorName, date: (d.takenAt || svNowStr()).slice(0, 10) };
