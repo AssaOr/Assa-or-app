@@ -353,6 +353,18 @@
   .sv-row .tx, .sv-row img { cursor: pointer; }
   .sv-msg { font-size: 14px; font-weight: 700; margin: 10px 0; min-height: 18px; }
   .sv-msg.ok { color: #2e7d32; } .sv-msg.err { color: #c62828; }
+  .sv-mode { position: absolute; top: calc(62px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: #0009; color: #fff; border: 1.5px solid #fff6; border-radius: 20px; padding: 7px 14px; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .sv-mode.on { background: #e6007e; border-color: #e6007e; }
+  #svGuide { position: absolute; left: 7%; right: 7%; top: 24%; height: 34%; border: 3px dashed #fff9; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px #0004; }
+  #svCrop { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; flex-direction: column; }
+  #svCrop[hidden] { display: none; }
+  .sv-crop-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; margin-top: env(safe-area-inset-top); }
+  .sv-crop-stage img { position: absolute; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .sv-crop-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .sv-crop-stage polygon { fill: #e6007e22; stroke: #e6007e; stroke-width: 2.5; }
+  .sv-h { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #fff; border: 4px solid #e6007e; box-shadow: 0 1px 4px #000a; touch-action: none; cursor: grab; }
+  .sv-h::before { content: ''; position: absolute; inset: -14px; }
+  .sv-crop-msg { color: #fff; text-align: center; font-weight: 700; font-size: 14px; padding: 8px 12px; min-height: 20px; background: #111; }
   .sv-saved { background: #e8f5e9; color: #2e7d32; border-radius: 10px; padding: 10px 12px; font-weight: 800; margin-bottom: 8px; }
 </style>
 
@@ -424,7 +436,18 @@
       <div class="hint" id="svCamHint">צלם את הלייבל ואת הדלת</div>
       <button type="button" class="sv-round" id="svSessBtn" onclick="svShowChoice()" style="visibility:hidden"></button>
     </div>
+    <div id="svGuide" hidden></div>
+    <button type="button" class="sv-mode" id="svModeBtn" onclick="svToggleLabelAndHint()">📄 מצב לייבל</button>
     <div class="sv-camerr" id="svCamErr" hidden></div>
+    <div id="svCrop" hidden>
+      <div class="sv-crop-stage" id="svCropStage"><img id="svCropImg" alt=""><svg><polygon id="svCropPoly"/></svg><div class="sv-h"></div><div class="sv-h"></div><div class="sv-h"></div><div class="sv-h"></div></div>
+      <div class="sv-crop-msg" id="svCropMsg"></div>
+      <div class="sv-bar">
+        <div class="side"><button type="button" class="sv-ghost" onclick="svCropDone('retake')">↺ שוב</button></div>
+        <button type="button" class="sv-ghost" onclick="svCropDone('orig')">בלי חיתוך</button>
+        <div class="side end"><button type="button" class="sv-ok" id="svCropOk" onclick="svCropDone('ok')">✓ חתוך</button></div>
+      </div>
+    </div>
     <div class="sv-thumbs" id="svCamThumbs"></div>
     <div class="sv-bar">
       <div class="side"><button type="button" class="sv-ghost" onclick="svFromFiles(false)">🖼 גלריה</button></div>
@@ -3454,10 +3477,11 @@ async function openSurvey() {
 }
 function svSetStep(s) {
   svStep = s;
+  if (s !== 'cam' && svCropState) svCropDone('retake');
   ['cam', 'details', 'choice'].forEach(k => document.getElementById('sv' + k[0].toUpperCase() + k.slice(1)).classList.toggle('on', k === s));
   if (s === 'cam') svStartCam(); else svStopCam();
 }
-function svExit() { svStopCam(); goHome(); }
+function svExit() { if (svCropState) svCropDone('retake'); svStopCam(); goHome(); }
 
 // ── מצלמה ──
 async function svStartCam() {
@@ -3492,13 +3516,13 @@ function svShoot() {
   const fl = document.getElementById('svFlash'); fl.style.transition = 'none'; fl.style.opacity = '.7';
   requestAnimationFrame(() => { fl.style.transition = 'opacity .25s'; fl.style.opacity = '0'; });
   if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
-  cv.toBlob(b => { if (b) svAddPhoto(b); }, 'image/jpeg', 0.82);
+  cv.toBlob(b => { if (b) svTakePhoto(b); }, 'image/jpeg', 0.92);
 }
 async function svFromFiles(camera) {
   const files = await pickFiles(camera);
   for (const f of files) {
     if (!svCur || svCur.photos.length >= SV_MAX_PHOTOS) break;
-    try { svAddPhoto(await shrinkImage(f, 1600, 0.82)); } catch (e) { alert(e.message); }
+    try { await svTakePhoto(await shrinkImage(f, 1600, 0.9)); } catch (e) { alert(e.message); }
   }
 }
 function svAddPhoto(blob) {
@@ -3526,12 +3550,213 @@ function svRenderCam() {
   if (!svCur) return;
   svRenderThumbs('svCamThumbs');
   const n = svCur.photos.length;
+  svRenderMode();
   const ok = document.getElementById('svOkBtn'); ok.disabled = !n; ok.textContent = n ? 'אישור ✓ (' + n + ')' : 'אישור ✓';
-  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : 'צלם את הלייבל ואת הדלת';
+  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : (svLabelMode ? 'כוון את הלייבל למסגרת וצלם' : 'צלם את הלייבל ואת הדלת');
   const sb = document.getElementById('svSessBtn');
   sb.textContent = '🚪 ' + svDoors.length; sb.style.visibility = svDoors.length ? 'visible' : 'hidden';
 }
 function svShowCam() { svSetStep('cam'); }
+
+// ── מצב לייבל: אחרי הצילום מאתרים את גבולות הלייבל, חותכים, מיישרים ומחדדים (כמו סריקת מסמך במצלמת הטלפון) ──
+// הזיהוי האוטומטי משתמש ב-OpenCV (נטען פעם אחת, כ-10MB, נשמר בדפדפן). בלי OpenCV / בלי קליטה — גוררים את 4 הפינות ידנית
+var svLabelMode = false;
+try { svLabelMode = localStorage.getItem('sv_label_mode') === '1'; } catch (e) {}
+const CV_URL = 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js';
+let _cvReady = null;
+function svLoadCv() {
+  if (_cvReady) return _cvReady;
+  _cvReady = loadScriptOnce(CV_URL).then(() => new Promise((res, rej) => {
+    const c = window.cv; if (!c) return rej(new Error('no cv'));
+    const done = m => { if (m && m.then) try { delete m.then; } catch (e) {} window.cv = m; res({ cv: m }); };
+    if (c.Mat) return done(c);
+    if (typeof c.then === 'function') { c.then(done); }
+    else c.onRuntimeInitialized = () => done(c);
+    setTimeout(() => rej(new Error('timeout')), 40000);
+  })).catch(e => { _cvReady = null; throw e; });
+  return _cvReady;
+}
+function svToggleLabel() {
+  svLabelMode = !svLabelMode;
+  try { localStorage.setItem('sv_label_mode', svLabelMode ? '1' : '0'); } catch (e) {}
+  svRenderMode();
+  if (svLabelMode) svLoadCv().catch(() => {});
+}
+function svRenderMode() {
+  const b = document.getElementById('svModeBtn');
+  b.classList.toggle('on', svLabelMode); b.textContent = svLabelMode ? '📄 מצב לייבל: פעיל' : '📄 מצב לייבל';
+  document.getElementById('svGuide').hidden = !svLabelMode;
+}
+function svToggleLabelAndHint() { svToggleLabel(); svRenderCam(); }
+async function svTakePhoto(blob) {
+  if (!svLabelMode) { svAddPhoto(blob); return; }
+  const out = await svCropFlow(blob);
+  if (out) svAddPhoto(out);
+}
+
+let svCropState = null;
+function svLoadImg(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('תמונה לא נטענה')); i.src = url; }); }
+async function svCropFlow(blob) {
+  const url = URL.createObjectURL(blob);
+  let img; try { img = await svLoadImg(url); } catch (e) { URL.revokeObjectURL(url); return blob; }
+  const W = img.naturalWidth, H = img.naturalHeight, m = 0.1;
+  const st = svCropState = { blob, url, img, W, H, quad: [[W*m, H*m], [W*(1-m), H*m], [W*(1-m), H*(1-m)], [W*m, H*(1-m)]] };
+  const box = document.getElementById('svCrop'); box.hidden = false;
+  document.getElementById('svCropImg').src = url;
+  const msg = document.getElementById('svCropMsg'); msg.textContent = 'מאתר את גבולות הלייבל…';
+  svCropRender(); svCropBind();
+  const result = new Promise(res => { st.resolve = res; });
+  try {
+    const { cv } = await Promise.race([svLoadCv(), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 15000))]);
+    if (svCropState !== st) return result;
+    const q = svDetectQuad(cv, img);
+    if (q) { st.quad = q; msg.textContent = 'זוהה ✓ · אפשר לתקן בגרירת הפינות'; }
+    else msg.textContent = 'לא זוהו גבולות · גרור את 4 הפינות לפינות הלייבל';
+  } catch (e) { if (svCropState === st) msg.textContent = 'גרור את 4 הפינות לפינות הלייבל'; }
+  if (svCropState === st) svCropRender();
+  return result;
+}
+function svCropFit() {
+  const st = svCropState, stage = document.getElementById('svCropStage');
+  const sw = stage.clientWidth, sh = stage.clientHeight, pad = 18;
+  const k = Math.min((sw - 2*pad) / st.W, (sh - 2*pad) / st.H);
+  return { k, x: (sw - st.W*k) / 2, y: (sh - st.H*k) / 2 };
+}
+function svCropRender() {
+  const st = svCropState; if (!st) return;
+  const f = svCropFit(), im = document.getElementById('svCropImg');
+  Object.assign(im.style, { left: f.x + 'px', top: f.y + 'px', width: st.W*f.k + 'px', height: st.H*f.k + 'px' });
+  const pts = st.quad.map(([x, y]) => [f.x + x*f.k, f.y + y*f.k]);
+  document.getElementById('svCropPoly').setAttribute('points', pts.map(p => p.join(',')).join(' '));
+  document.querySelectorAll('#svCropStage .sv-h').forEach((h, i) => { h.style.left = pts[i][0] + 'px'; h.style.top = pts[i][1] + 'px'; });
+}
+function svCropBind() {
+  if (svCropBind.done) return; svCropBind.done = true;
+  const stage = document.getElementById('svCropStage');
+  document.querySelectorAll('#svCropStage .sv-h').forEach((h, i) => {
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); h.setPointerCapture(e.pointerId);
+      const move = ev => {
+        const st = svCropState; if (!st) return;
+        const r = stage.getBoundingClientRect(), f = svCropFit();
+        st.quad[i] = [Math.max(0, Math.min(st.W, (ev.clientX - r.left - f.x) / f.k)), Math.max(0, Math.min(st.H, (ev.clientY - r.top - f.y) / f.k))];
+        svCropRender();
+      };
+      const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+  });
+  window.addEventListener('resize', () => svCropRender());
+}
+async function svCropDone(how) {
+  const st = svCropState; if (!st) return;
+  let out = null;
+  if (how === 'orig') out = st.blob;
+  else if (how === 'ok') {
+    const ok = document.getElementById('svCropOk'); ok.disabled = true;
+    document.getElementById('svCropMsg').textContent = 'מעבד…';
+    await new Promise(r => setTimeout(r, 30));
+    try { out = await svWarpEnhance(st.img, st.quad); } catch (e) { out = st.blob; }
+    ok.disabled = false;
+  }
+  svCropState = null;
+  document.getElementById('svCrop').hidden = true;
+  URL.revokeObjectURL(st.url);
+  st.resolve(out);
+}
+function svOrderQuad(p) {
+  const s = p.map(([x, y]) => x + y), d = p.map(([x, y]) => x - y);
+  const at = (arr, fn) => p[arr.indexOf(fn(...arr))];
+  return [at(s, Math.min), at(d, Math.max), at(s, Math.max), at(d, Math.min)];
+}
+function svDetectQuad(cv, img) {
+  const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const area = c.width * c.height;
+  const src = cv.imread(c), gray = new cv.Mat(), edges = new cv.Mat(), contours = new cv.MatVector(), hier = new cv.Mat();
+  const kern = cv.Mat.ones(3, 3, cv.CV_8U);
+  let best = null, bestA = 0, rect = null, rectA = 0;
+  try {
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
+    cv.Canny(gray, edges, 30, 100);
+    cv.dilate(edges, edges, kern);
+    cv.findContours(edges, contours, hier, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    for (let i = 0; i < contours.size(); i++) {
+      const ct = contours.get(i), a = cv.contourArea(ct);
+      if (a > area * 0.06 && a < area * 0.97) {
+        const ap = new cv.Mat(); cv.approxPolyDP(ct, ap, 0.025 * cv.arcLength(ct, true), true);
+        if (ap.rows === 4 && cv.isContourConvex(ap) && a > bestA) {
+          bestA = a; best = []; for (let j = 0; j < 4; j++) best.push([ap.data32S[j*2], ap.data32S[j*2+1]]);
+        } else if (a > rectA) {
+          const rr = cv.minAreaRect(ct), ra = rr.size.width * rr.size.height;
+          if (ra < area * 0.97 && a / ra > 0.8) { rectA = a; rect = cv.RotatedRect.points(rr).map(p => [p.x, p.y]); }
+        }
+        ap.delete();
+      }
+      ct.delete();
+    }
+  } finally { [src, gray, edges, contours, hier, kern].forEach(m => m.delete()); }
+  const q = best || rect; if (!q) return null;
+  return svOrderQuad(q).map(([x, y]) => [Math.max(0, Math.min(img.naturalWidth, x / k)), Math.max(0, Math.min(img.naturalHeight, y / k))]);
+}
+function svSolveH(from, to) {
+  const A = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = from[i], [u, v] = to[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y, u]); A.push([0, 0, 0, x, y, 1, -v*x, -v*y, v]);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j < 9; j++) A[r][j] -= f * A[c][j]; }
+  }
+  return A.map((row, i) => row[8] / row[i]);
+}
+async function svWarpEnhance(img, quad) {
+  const dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+  const [tl, tr, br, bl] = quad;
+  let w = Math.max(dist(tl, tr), dist(bl, br)), h = Math.max(dist(tl, bl), dist(tr, br));
+  if (w < 20 || h < 20) throw new Error('small');
+  const s = Math.max(1000, Math.min(1600, Math.max(w, h))) / Math.max(w, h);
+  w = Math.round(w*s); h = Math.round(h*s);
+  const H = svSolveH([[0, 0], [w, 0], [w, h], [0, h]], quad);
+  const sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight;
+  const sctx = sc.getContext('2d'); sctx.drawImage(img, 0, 0);
+  const S = sctx.getImageData(0, 0, sc.width, sc.height).data, SW = sc.width, SH = sc.height;
+  const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+  const octx = oc.getContext('2d'), od = octx.createImageData(w, h), O = od.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const z = H[6]*x + H[7]*y + 1, sx = (H[0]*x + H[1]*y + H[2]) / z, sy = (H[3]*x + H[4]*y + H[5]) / z;
+      const x0 = Math.max(0, Math.min(SW - 2, sx | 0)), y0 = Math.max(0, Math.min(SH - 2, sy | 0)), fx = Math.max(0, Math.min(1, sx - x0)), fy = Math.max(0, Math.min(1, sy - y0));
+      const i00 = (y0*SW + x0) * 4, i10 = i00 + 4, i01 = i00 + SW*4, i11 = i01 + 4, o = (y*w + x) * 4;
+      for (let c = 0; c < 3; c++) O[o+c] = (S[i00+c]*(1-fx) + S[i10+c]*fx)*(1-fy) + (S[i01+c]*(1-fx) + S[i11+c]*fx)*fy;
+      O[o+3] = 255;
+    }
+  }
+  // מתיחת ניגודיות (1%–99% מהבהירות) וחידוד קל
+  const hist = new Uint32Array(256), n = w*h;
+  for (let i = 0; i < n*4; i += 4) hist[(O[i]*77 + O[i+1]*150 + O[i+2]*29) >> 8]++;
+  let lo = 0, hi = 255, acc = 0;
+  for (; lo < 255; lo++) { acc += hist[lo]; if (acc > n*0.01) break; }
+  acc = 0; for (; hi > 0; hi--) { acc += hist[hi]; if (acc > n*0.01) break; }
+  if (hi - lo > 20) {
+    const lut = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) lut[v] = (v - lo) * 255 / (hi - lo);
+    for (let i = 0; i < n*4; i += 4) { O[i] = lut[O[i]]; O[i+1] = lut[O[i+1]]; O[i+2] = lut[O[i+2]]; }
+  }
+  const B = new Uint8ClampedArray(O), amt = 0.6;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const o = (y*w + x) * 4;
+    for (let c = 0; c < 3; c++) {
+      const blur = (B[o+c-4] + B[o+c+4] + B[o+c-w*4] + B[o+c+w*4] + B[o+c]) / 5;
+      O[o+c] = B[o+c] + amt * (B[o+c] - blur);
+    }
+  }
+  octx.putImageData(od, 0, 0);
+  return new Promise((res, rej) => oc.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/jpeg', 0.9));
+}
 
 // ── פרטי הדלת ──
 function svConfirmPhotos() {
