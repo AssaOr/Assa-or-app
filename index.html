@@ -1139,7 +1139,7 @@ function buildContactSelect(selected) {
   const sel = document.getElementById('contactSelect'), inp = document.getElementById('contactName');
   if (!currentContacts.length) { sel.style.display = 'none'; inp.style.display = ''; return; }
   sel.innerHTML = '<option value="">בחר איש קשר...</option>' +
-    currentContacts.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.name)}${c.phone ? ' · ' + escHtml(c.phone) : ''}</option>`).join('') +
+    currentContacts.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.name)}</option>`).join('') +
     '<option value="__new">➕ איש קשר חדש...</option>';
   sel.value = selected || '';
   sel.style.display = ''; inp.style.display = 'none';
