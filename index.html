@@ -88,6 +88,9 @@
   .door-box { margin-top: 12px; border: 1.5px solid var(--border); border-radius: 10px; padding: 12px; background: #fbfcfe; }
   .door-box h3 { margin: 0 0 2px; font-size: 16px; color: var(--navy); }
   .door-box .door-sub { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .nav-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; }
+  .nav-btn { display: inline-block; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+  .geo-row { display: flex; gap: 6px; } .geo-row input { flex: 1; direction: ltr; text-align: left; } .geo-row button { white-space: nowrap; padding: 0 10px; border-radius: 8px; border: 1.5px solid var(--navy); background: #fff; color: var(--navy); font-family: inherit; font-weight: 700; cursor: pointer; }
   .door-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
   .door-facts dt { color: var(--muted); }
   .door-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -1553,6 +1556,28 @@ async function lookupDoor() {
   } catch (e) { setMsg(st, '❌ ' + e.message, 'err'); }
 }
 
+// ── נ.צ: מיקום הדלת מה-GPS של הטלפון, וניווט אליה (בלי נ.צ — לפי כתובת הלקוח) ──
+function getGeo(timeout) {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res(p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6)),
+      () => res(null), { enableHighAccuracy: true, timeout: timeout || 10000, maximumAge: 60000 });
+  });
+}
+function parseGeo(s) { const m = String(s || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return m ? [m[1], m[2]] : null; }
+async function fillInstGeo(btn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'מאתר…';
+  const g = await getGeo(15000);
+  btn.disabled = false; btn.textContent = t;
+  if (g) setInst('geo', g); else alert('לא הצלחתי לקבל מיקום. בדוק שהמיקום (GPS) פעיל ושיש לאפליקציה הרשאה.');
+}
+function navHtml(door) {
+  const g = parseGeo(door.geo), addr = door.siteAddress || '';
+  if (!g && !addr) return '';
+  const waze = g ? 'https://waze.com/ul?ll=' + g.join(',') + '&navigate=yes' : 'https://waze.com/ul?q=' + encodeURIComponent(addr) + '&navigate=yes';
+  const gm = 'https://www.google.com/maps/search/?api=1&query=' + (g ? g.join(',') : encodeURIComponent(addr));
+  return `<div class="nav-btns"><a class="nav-btn" href="${escHtml(waze)}" target="_blank" rel="noopener">🚗 Waze</a><a class="nav-btn" href="${escHtml(gm)}" target="_blank" rel="noopener">🗺 גוגל מפות</a>${g ? '' : '<span class="serial-hint">ניווט לפי כתובת הלקוח</span>'}</div>`;
+}
 function factsHtml(door) {
   const dims = door.openingWidth && door.openingHeight ? door.openingWidth + ' × ' + door.openingHeight + ' מ"מ' : '';
   const rows = [
@@ -1605,6 +1630,7 @@ function renderDoor(door, history, photos, manuals) {
     <h3>${escHtml([door.productType, door.manufacturer, door.model].filter(Boolean).join(' · ') || 'דלת ' + door.serial)}</h3>
     <div class="door-sub">${escHtml([door.customer, door.location].filter(Boolean).join(' · '))}</div>
     ${factsHtml(door)}
+    ${navHtml(door)}
     <div class="door-actions">
       <button type="button" class="primary" onclick="startReportForDoor(currentDoorForReport)">📝 דוח שירות ${door.productType ? 'למוצר זה' : 'לדלת זו'}</button>
       <button type="button" class="secondary" onclick="openInstall('edit', currentDoorForReport)">✏️ עדכן פרטים</button>
@@ -1777,6 +1803,7 @@ const OPENING_DEVICES = ['לולאת השראה', 'רדאר', 'לחצן', 'מש�
 const INSTALL_MAIN = [
   ['serial', 'מספר סידורי', 'all'], ['manufacturer', 'יצרן', '', 'select'], ['model', 'דגם'],
   ['customer', 'לקוח', 'all', 'client'], ['siteAddress', 'כתובת האתר'], ['location', 'מיקום באתר', '', 'wide'],
+  ['geo', 'נ.צ של הדלת', '', 'geo'],
   ['installDate', 'תאריך התקנה', '', 'date'], ['installer', 'מתקין'],
   ['openingDevices', 'אמצעי פתיחה שהותקנו', '', 'chips'], ['orderNumber', 'מספר הזמנה'], ['project', 'פרויקט במסמך'],
   ['openingWidth', 'רוחב פתח (מ"מ)'], ['openingHeight', 'גובה פתח (מ"מ)'], ['controller', 'בקר', '', 'wide'],
@@ -1803,6 +1830,7 @@ function fieldHtml(f) {
   else if (key === 'model') ctl = `<input type="text" id="inst_model" list="modelList" autocomplete="off" placeholder="בחר מהרשימה או הקלד דגם חדש"><datalist id="modelList"></datalist>`;
   else if (type === 'select') ctl = `<select id="inst_${key}"><option value=""></option><option>BMP</option><option>OCM</option><option>אחר</option></select>`;
   else if (type === 'date') ctl = `<input type="date" id="inst_${key}">`;
+  else if (type === 'geo') ctl = `<div class="geo-row"><input type="text" id="inst_${key}" autocomplete="off" placeholder="32.12345,34.12345"><button type="button" onclick="fillInstGeo(this)">📍 המיקום שלי</button></div>`;
   else if (type === 'textarea') ctl = `<textarea id="inst_${key}" rows="2"></textarea>`;
   else if (type === 'chips') ctl = `<div class="chips" id="inst_${key}">` + OPENING_DEVICES.map(o => `<label><input type="checkbox" value="${escHtml(o)}"> ${escHtml(o)}</label>`).join('') + '</div>';
   else if (type === 'client') ctl = `<input type="text" id="inst_${key}" placeholder="הקלד שם לקוח..." autocomplete="off" oninput="filterInstClients()" onfocus="filterInstClients()"><div class="autocomplete-list" id="instClientDropdown" style="display:none;"></div><div class="serial-hint" id="instClientHint"></div>`;
@@ -1883,6 +1911,7 @@ function openInstall(mode, door) {
     ['manufacturer', 'model', 'year', 'power', 'gear', 'reducer', 'windClass', 'durability'].forEach(k => setInst(k, L[k], true));
     setInst('openingWidth', L.width, true); setInst('openingHeight', L.height, true);
   }
+  if (mode !== 'edit' && !getInst('geo')) getGeo().then(g => { if (g) setInst('geo', g, true); }); // רישום בשטח: נ.צ מהטלפון
   if (mode === 'install') {
     setInst('installDate', todayLocal(), true);
     setInst('installer', localStorage.getItem('assaor_tech_name') || '', true);
@@ -3526,6 +3555,7 @@ async function svFromFiles(camera) {
   }
 }
 function svAddPhoto(blob) {
+  if (!svCur.geo && !svCur.photos.length) { const d = svCur; getGeo().then(g => { if (g && !d.geo) { d.geo = g; svPut(d); } }); }
   svCur.photos.push({ blob, url: URL.createObjectURL(blob), uploaded: null });
   svPut(svCur);
   svRenderCam();
@@ -3870,7 +3900,7 @@ function svCancelEdit() {
 }
 
 async function svUploadDoor(d, onStep) {
-  const meta = { doorId: d.id, customer: d.customer, doorName: d.doorName, date: (d.takenAt || svNowStr()).slice(0, 10) };
+  const meta = { doorId: d.id, customer: d.customer, doorName: d.doorName, date: (d.takenAt || svNowStr()).slice(0, 10), geo: d.geo || '' };
   let folderUrl = '';
   const todo = [];
   d.photos.forEach((p, i) => { if (p.uploaded) folderUrl = folderUrl || p.uploaded.folderUrl; else todo.push([p, i + 1]); });
