@@ -1090,7 +1090,13 @@ function _showLists(fromCache) {
   setSyncDot('partsSyncDot', fromCache ? 'loading' : 'ok');
   document.getElementById('partsSyncText').textContent = allParts.length + ' חלקים' + tag;
 }
+// חזרה לאפליקציה אחרי יותר מ-2 דקות ברקע → רענון לקוחות/חלקים (למשל איש קשר שנוסף בגיליון)
+let _lastLoadAll = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !PUBLIC_VISIT && Date.now() - _lastLoadAll > 120000) loadAll();
+});
 async function loadAll() {
+  _lastLoadAll = Date.now();
   const c = _cacheGet('clients'), p = _cacheGet('parts');
   if (c && p) { allClients = c; allParts = p; _showLists(true); }
   const data = await sheetsGet('bootstrap');
