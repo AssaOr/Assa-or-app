@@ -107,6 +107,14 @@
   .serial-wrap { display: flex; gap: 6px; }
   .serial-wrap input { flex: 1; min-width: 0; }
   .serial-cam { border: 1.5px solid var(--border); background: #fff; border-radius: 8px; font-size: 18px; padding: 0 10px; cursor: pointer; }
+  .cdp { border: 1.5px solid var(--navy); border-radius: 10px; background: #fff; margin-top: 6px; overflow: hidden; }
+  .cdp input { width: 100%; border: none; border-bottom: 1px solid var(--border); padding: 9px 12px; font-family: inherit; font-size: 15px; box-sizing: border-box; }
+  .cdp-list { max-height: 260px; overflow-y: auto; }
+  .cdp-item { padding: 9px 12px; border-bottom: 1px solid #eef0f4; cursor: pointer; }
+  .cdp-item:active { background: #eef3ff; }
+  .cdp-item b { display: block; font-size: 14px; } .cdp-item span { font-size: 12px; color: #7a8599; }
+  .cdp-item.used { opacity: .45; }
+  .cdp-msg { padding: 10px 12px; color: #7a8599; font-size: 13px; }
   .serial-hint { font-size: 12px; margin-top: 4px; color: var(--muted); }
   .type-toggle { background: none; border: none; color: var(--cyan); font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 4px; text-decoration: underline; font-family: inherit; }
   .door-head-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -1091,7 +1099,7 @@ function _showLists(fromCache) {
   document.getElementById('partsSyncText').textContent = allParts.length + ' חלקים' + tag;
 }
 // חזרה לאפליקציה אחרי יותר מ-2 דקות ברקע → רענון לקוחות/חלקים (למשל איש קשר שנוסף בגיליון)
-let _lastLoadAll = 0;
+var _lastLoadAll = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !PUBLIC_VISIT && Date.now() - _lastLoadAll > 120000) loadAll();
 });
@@ -1127,6 +1135,7 @@ let currentContacts = [];
 function fillClientFields(client){
   if(typeof client==='object'){
     document.getElementById('clientAddress').value = client.address||'';
+    if (client.name) try { fetchClientDoors(client.name); } catch (e) {} // טעינה מראש של מוצרי הלקוח לבחירה בדוח
     currentContacts = clientContacts(client);
     buildContactSelect(currentContacts.length === 1 ? currentContacts[0].name : '');
     const first = currentContacts.length === 1 ? currentContacts[0] : { name: '', phone: '' };
@@ -1258,6 +1267,7 @@ function addDoor() {
       <div class="serial-wrap">
         <input type="text" class="door-serial" placeholder="D 442515405 / LP-5627" autocomplete="off" autocapitalize="characters" oninput="this.closest('.field').classList.remove('invalid')" onchange="checkDoorSerial(this)">
         <button type="button" class="serial-cam" title="סרוק QR או לייבל" onclick="openScanner(this.previousElementSibling, inp => checkDoorSerial(inp))">📷</button>
+        <button type="button" class="serial-cam" title="בחר מהמוצרים של הלקוח" onclick="openClientDoorPicker(this)">📋</button>
       </div>
       <div class="serial-hint"></div>
       <label class="noserial-label"><input type="checkbox" class="door-noserial" onchange="toggleNoSerial(this)"> אין מספר סידורי (יינתן מספר זמני)</label>
@@ -2394,6 +2404,63 @@ function renderCustomer(r, stale) {
   document.getElementById('custResult').innerHTML = html;
 }
 // דוח שירות ללקוח: ממלא את הלקוח אם הדוח עוד ריק
+// ── בדוח: בחירת דלת/מוצר מתוך המוצרים הרשומים של הלקוח (פעולה customerDoors, נשמר בזיכרון) ──
+const _custDoorsReq = {};
+function fetchClientDoors(name) {
+  const key = custNorm(name);
+  if (!key) return Promise.resolve(null);
+  if (custCache[key]) return Promise.resolve(custCache[key]);
+  if (!_custDoorsReq[key]) _custDoorsReq[key] = sheetsPost({ action: 'customerDoors', customer: name }).then(r => {
+    delete _custDoorsReq[key];
+    if (r && !r.error) { custCache[key] = r; return r; }
+    return r || null;
+  });
+  return _custDoorsReq[key];
+}
+async function openClientDoorPicker(btn) {
+  const card = btn.closest('.door-card'), field = btn.closest('.field');
+  const old = field.querySelector('.cdp'); if (old) { old.remove(); return; }
+  document.querySelectorAll('#doorsContainer .cdp').forEach(x => x.remove());
+  const name = document.getElementById('clientName').value.trim();
+  const box = document.createElement('div'); box.className = 'cdp';
+  field.querySelector('.serial-wrap').after(box);
+  if (!name) { box.innerHTML = '<div class="cdp-msg">קודם בחר לקוח בראש הדוח</div>'; return; }
+  box.innerHTML = '<div class="cdp-msg">טוען את המוצרים של הלקוח…</div>';
+  const r = await fetchClientDoors(name);
+  if (!box.isConnected) return;
+  if (!r || r.error) { box.innerHTML = '<div class="cdp-msg">' + (r && /unknown action/i.test(r.error) ? 'השרת עוד לא תומך בזה' : '❌ אין חיבור לשרת, נסה שוב') + '</div>'; return; }
+  const doors = (r.doors || []).filter(d => d.serial && !/^TMP-/i.test(d.serial));
+  if (!doors.length) { box.innerHTML = '<div class="cdp-msg">אין מוצרים רשומים ללקוח הזה</div>'; return; }
+  box.innerHTML = (doors.length > 5 ? '<input type="search" placeholder="חפש לפי מיקום, דגם או מספר…">' : '') + '<div class="cdp-list"></div>';
+  const list = box.querySelector('.cdp-list'), q = box.querySelector('input');
+  const used = new Set([...document.querySelectorAll('#doorsContainer .door-card')].filter(c => c !== card).map(c => serialKeyC(c.querySelector('.door-serial').value)).filter(Boolean));
+  const draw = () => {
+    const words = custNorm(q ? q.value : '').split(' ').filter(Boolean);
+    list.innerHTML = '';
+    doors.filter(d => { const t = custNorm([d.location, d.productType, d.manufacturer, d.model, d.serial].join(' ')); return words.every(w => t.includes(w)); })
+      .forEach(d => {
+        const it = document.createElement('div'), isUsed = used.has(serialKeyC(d.serial));
+        it.className = 'cdp-item' + (isUsed ? ' used' : '');
+        const title = d.location || [d.productType, d.manufacturer, d.model].filter(Boolean).join(' · ') || d.serial;
+        it.innerHTML = `<b>${escHtml(title)}</b><span>${escHtml([d.location ? [d.productType, d.manufacturer, d.model].filter(Boolean).join(' · ') : '', d.serial].filter(Boolean).join(' · '))}${isUsed ? ' · כבר בדוח' : ''}</span>`;
+        it.onclick = () => pickClientDoor(card, d, name);
+        list.appendChild(it);
+      });
+    if (!list.children.length) list.innerHTML = '<div class="cdp-msg">לא נמצא</div>';
+  };
+  if (q) q.addEventListener('input', draw);
+  draw();
+}
+function pickClientDoor(card, d, customer) {
+  card.querySelectorAll('.cdp').forEach(x => x.remove());
+  const inp = card.querySelector('.door-serial');
+  inp.value = d.serial; inp.closest('.field').classList.remove('invalid');
+  const ns = card.querySelector('.door-noserial'); if (ns.checked) { ns.checked = false; toggleNoSerial(ns); }
+  if (d.location) card.querySelector('.door-location').value = d.location;
+  if (d.productType) setProductType(card, d.productType);
+  showSerialHint(inp, d.registered === false ? { found: false } : { found: true, door: Object.assign({ customer }, d) });
+  scheduleDraftSave('report');
+}
 function startReportForCustomer() {
   if (!custCurrent) return;
   setView('report');
