@@ -2821,12 +2821,13 @@ let lastPdf = null;
 let lastPdfUrl = '';
 let lastPhotosFolderUrl = '';
 
-// פותח וואטסאפ עם בחירת נמען חופשית; ההודעה כוללת מספר תעודה, שם לקוח וקישור
+// פותח וואטסאפ ישר לאיש הקשר שבדוח (אם יש לו טלפון תקין); אחרת בחירת נמען חופשית
 function sendWhatsApp() {
   if (!lastPdfUrl) { alert('הקישור עדיין לא מוכן (הדוח לא נשמר בדרייב). השתמש ב"שמור עותק בטלפון".'); return; }
   const client = document.getElementById('clientName').value.trim();
   const msg = 'תעודת שירות ' + currentDocNum + (client ? ' עבור ' + client : '') + ' מאסא-אור — לצפייה כאן:\n' + shortDrive(lastPdfUrl);
-  window.location.href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+  const ph = waPhone(document.getElementById('contactPhone').value);
+  window.location.href = 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg);
 }
 
 function downloadLast() {
@@ -2899,6 +2900,7 @@ function shortDrive(u) { return String(u || '').replace(/\/view\?usp=\w+$/, '/vi
 function waPhone(phone) {
   let d = String(phone || '').replace(/\D/g, '');
   if (/^0\d{8,9}$/.test(d)) d = '972' + d.slice(1);
+  else if (/^5\d{8}$/.test(d)) d = '972' + d; // נייד בלי 0 בהתחלה
   return /^972\d{8,9}$/.test(d) ? d : '';
 }
 // חלון במרכז המסך: לחיצה אחת פותחת וואטסאפ (חייבת להיות לחיצה ישירה — אחרת הטלפון חוסם)
