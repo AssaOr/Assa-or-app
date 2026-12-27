@@ -343,6 +343,8 @@
   .sv-page h2 { font-size: 18px; color: var(--navy); margin: 4px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .sv-page .sv-thumbs { background: transparent; padding: 0 0 10px; min-height: 0; }
   .sv-page .field { position: relative; margin-bottom: 14px; }
+  .sv-page .chips label { display: flex; font-weight: 400; font-size: 14px; color: var(--text); margin: 0; padding: 8px 12px; }
+  .sv-page .chips label:has(input:checked) { border-color: var(--navy); background: #e8eef8; }
   .sv-page label { display: block; font-weight: 700; font-size: 14px; color: var(--navy); margin-bottom: 6px; }
   .sv-page input { width: 100%; box-sizing: border-box; padding: 14px 12px; font-size: 17px; font-family: inherit; border: 1.5px solid var(--border); border-radius: 10px; background: #fff; }
   .sv-page input.bad { border-color: #e53935; background: #fff5f5; }
@@ -478,6 +480,10 @@
     <div class="field">
       <label for="svDoorName">שם הדלת</label>
       <input type="text" id="svDoorName" autocomplete="off" placeholder="למשל: חדר קירור 2, רמפה צפונית" enterkeyhint="done">
+    </div>
+    <div class="field">
+      <label>אמצעי פתיחה</label>
+      <div class="chips" id="svOpen"></div>
     </div>
     <div class="sv-msg" id="svDetMsg"></div>
     <button type="button" class="sv-btn primary" onclick="svDetailsNext()">הבא ←</button>
@@ -3871,6 +3877,7 @@ function svConfirmPhotos() {
   const c = document.getElementById('svCustomer'), n = document.getElementById('svDoorName');
   c.value = svCur.customer || localStorage.getItem('assaor_survey_customer') || '';
   n.value = svCur.doorName || '';
+  svSetOpen(svCur.openingDevices || '');
   c.classList.remove('bad'); n.classList.remove('bad');
   setMsg(document.getElementById('svDetMsg'), '');
   document.getElementById('svDetTitle').textContent = svEditing ? 'עריכת דלת' : 'פרטי הדלת';
@@ -3886,13 +3893,19 @@ function svDetailsNext() {
   if (!cust || !name) { setMsg(document.getElementById('svDetMsg'), '⚠ חסר ' + (!cust ? 'שם לקוח' : 'שם דלת'), 'err'); return; }
   if (!svCur.photos.length) { svShowCam(); return; }
   localStorage.setItem('assaor_survey_customer', cust);
-  svCur.customer = cust; svCur.doorName = name; svCur.status = 'ready'; svCur.takenAt = svCur.takenAt || svNowStr();
+  svCur.customer = cust; svCur.doorName = name; svCur.openingDevices = svGetOpen(); svCur.status = 'ready'; svCur.takenAt = svCur.takenAt || svNowStr();
   if (!svDoors.includes(svCur)) svDoors.push(svCur);
   svPut(svCur);
   const saved = svCur;
   if (svEditing) svEndEdit(); else svCur = svNewDoor();
   svShowChoice(saved);
 }
+// אמצעי פתיחה — אותן אפשרויות כמו בטופס ההתקנה, נשמרות באותו שדה של הדלת במאגר
+(function buildSvOpen() {
+  document.getElementById('svOpen').innerHTML = OPENING_DEVICES.map(o => `<label><input type="checkbox" value="${escHtml(o)}"> ${escHtml(o)}</label>`).join('');
+})();
+function svGetOpen() { return [...document.querySelectorAll('#svOpen input:checked')].map(c => c.value).join(', '); }
+function svSetOpen(v) { const vals = String(v || '').split(/\s*,\s*/); document.querySelectorAll('#svOpen input').forEach(cb => { cb.checked = vals.includes(cb.value); }); }
 (function bindSvCustomer() {
   const inp = document.getElementById('svCustomer'), dd = document.getElementById('svCustDropdown');
   const show = () => {
@@ -3936,7 +3949,7 @@ function svRenderList() {
     r.innerHTML = '<img alt=""><div class="tx"><strong></strong><span></span></div><span class="st"></span><button type="button" class="edit" title="ערוך">✏️</button><button type="button" class="del" title="מחק">🗑</button>';
     r.querySelector('img').src = d.photos[0] ? d.photos[0].url : '';
     r.querySelector('strong').textContent = d.doorName;
-    r.querySelector('.tx span').textContent = d.customer + ' · ' + d.photos.length + ' תמונות';
+    r.querySelector('.tx span').textContent = d.customer + ' · ' + d.photos.length + ' תמונות' + (d.openingDevices ? ' · ' + d.openingDevices : '');
     r.querySelector('.st').textContent = d.upState === 'err' ? '⚠' : d.upState === 'busy' ? '⏳ ' + up + '/' + d.photos.length : '';
     r.querySelector('.del').onclick = () => svDeleteDoor(d);
     const ed = () => svEditDoor(d);
@@ -3996,7 +4009,7 @@ async function svUploadDoor(d, onStep) {
   if (todo.length) await one(todo.shift()); // הראשונה לבד — יוצרת את התיקייה
   await Promise.all([0, 1, 2].map(async () => { while (todo.length) await one(todo.shift()); }));
   if (failed) throw new Error(failed + ' תמונות לא עלו: ' + (d.lastErr || 'אין חיבור'));
-  const r = await sheetsPost(Object.assign({ action: 'surveySave', tech: localStorage.getItem('assaor_tech_name') || '', folderUrl,
+  const r = await sheetsPost(Object.assign({ action: 'surveySave', tech: localStorage.getItem('assaor_tech_name') || '', folderUrl, openingDevices: d.openingDevices || '',
     photos: JSON.stringify(d.photos.map(p => p.uploaded.url).filter(Boolean)) }, meta, { date: d.takenAt || svNowStr() }));
   if (!r || r.error || !r.ok) throw new Error((r && r.error) || 'אין חיבור לשרת');
   return r;
