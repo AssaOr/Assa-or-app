@@ -376,6 +376,9 @@
   .sv-h { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #fff; border: 4px solid #e6007e; box-shadow: 0 1px 4px #000a; touch-action: none; cursor: grab; }
   .sv-h::before { content: ''; position: absolute; inset: -14px; }
   .sv-crop-msg { color: #fff; text-align: center; font-weight: 700; font-size: 14px; padding: 8px 12px; min-height: 20px; background: #111; }
+  .sv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sv-chip { border: 1.5px solid var(--border); background: #fff; border-radius: 18px; padding: 7px 13px; font-family: inherit; font-size: 14px; cursor: pointer; }
+  .sv-chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; }
   .sv-saved { background: #e8f5e9; color: #2e7d32; border-radius: 10px; padding: 10px 12px; font-weight: 800; margin-bottom: 8px; }
 </style>
 
@@ -478,6 +481,10 @@
     <div class="field">
       <label for="svDoorName">שם הדלת</label>
       <input type="text" id="svDoorName" autocomplete="off" placeholder="למשל: חדר קירור 2, רמפה צפונית" enterkeyhint="done">
+    </div>
+    <div class="field">
+      <label>אמצעי פתיחה <span style="font-weight:400;color:#7a8599">(אפשר כמה)</span></label>
+      <div class="sv-chips" id="svOpening"></div>
     </div>
     <div class="sv-msg" id="svDetMsg"></div>
     <button type="button" class="sv-btn primary" onclick="svDetailsNext()">הבא ←</button>
@@ -3871,6 +3878,7 @@ function svConfirmPhotos() {
   const c = document.getElementById('svCustomer'), n = document.getElementById('svDoorName');
   c.value = svCur.customer || localStorage.getItem('assaor_survey_customer') || '';
   n.value = svCur.doorName || '';
+  svRenderOpening(svCur.opening || '');
   c.classList.remove('bad'); n.classList.remove('bad');
   setMsg(document.getElementById('svDetMsg'), '');
   document.getElementById('svDetTitle').textContent = svEditing ? 'עריכת דלת' : 'פרטי הדלת';
@@ -3879,6 +3887,21 @@ function svConfirmPhotos() {
   svSetStep('details');
   setTimeout(() => (c.value ? n : c).focus(), 50);
 }
+// אמצעי פתיחה: בחירה מרובה, נשמר לדלת במאגר אחרי ההעלאה (שדה "אמצעי פתיחה")
+const SV_OPENING = ['רדאר', 'לולאת השראה', 'לחצן', 'שלט', 'מתג משיכה', 'חיישן תנועה'];
+function svRenderOpening(val) {
+  const have = String(val || '').split(/\s*\+\s*/).filter(Boolean);
+  const box = document.getElementById('svOpening'); box.innerHTML = '';
+  SV_OPENING.forEach(o => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sv-chip'; b.textContent = o;
+    b.setAttribute('aria-pressed', have.includes(o) ? 'true' : 'false');
+    b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    box.appendChild(b);
+  });
+}
+function svGetOpening() {
+  return [...document.querySelectorAll('#svOpening .sv-chip[aria-pressed="true"]')].map(b => b.textContent).join(' + ');
+}
 function svDetailsNext() {
   const c = document.getElementById('svCustomer'), n = document.getElementById('svDoorName');
   const cust = c.value.trim(), name = n.value.trim();
@@ -3886,6 +3909,7 @@ function svDetailsNext() {
   if (!cust || !name) { setMsg(document.getElementById('svDetMsg'), '⚠ חסר ' + (!cust ? 'שם לקוח' : 'שם דלת'), 'err'); return; }
   if (!svCur.photos.length) { svShowCam(); return; }
   localStorage.setItem('assaor_survey_customer', cust);
+  svCur.opening = svGetOpening();
   svCur.customer = cust; svCur.doorName = name; svCur.status = 'ready'; svCur.takenAt = svCur.takenAt || svNowStr();
   if (!svDoors.includes(svCur)) svDoors.push(svCur);
   svPut(svCur);
@@ -3999,6 +4023,9 @@ async function svUploadDoor(d, onStep) {
   const r = await sheetsPost(Object.assign({ action: 'surveySave', tech: localStorage.getItem('assaor_tech_name') || '', folderUrl,
     photos: JSON.stringify(d.photos.map(p => p.uploaded.url).filter(Boolean)) }, meta, { date: d.takenAt || svNowStr() }));
   if (!r || r.error || !r.ok) throw new Error((r && r.error) || 'אין חיבור לשרת');
+  if (d.opening && r.serial && /^(נוספה|כבר קיימת)/.test(r.status || '') && !/לקוח במאגר/.test(r.status || '')) {
+    try { await sheetsPost({ action: 'saveDoor', door: JSON.stringify({ serial: r.serial, customer: d.customer, openingDevices: d.opening }) }); } catch (e) {}
+  }
   return r;
 }
 // סיכום הרישום במאגר אחרי העלאה
