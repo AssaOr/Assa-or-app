@@ -371,6 +371,15 @@
   @media (orientation: portrait) { #svGuide { left: 50%; right: auto; top: calc(112px + env(safe-area-inset-top)); bottom: 196px; height: auto; aspect-ratio: 3 / 5; max-width: 88%; transform: translateX(-50%); } }
   #svGuide span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; color: #fff; font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px #000; text-align: center; line-height: 1.5; }
   @media (orientation: landscape) { #svGuide span { transform: translate(-50%, -50%); } }
+  #svNative { display: none; flex: 1; min-height: 0; flex-direction: column; justify-content: center; gap: 16px; padding: calc(64px + env(safe-area-inset-top)) 20px 16px; }
+  #svCam.native #svNative { display: flex; }
+  #svCam.native #svToNative, #svCam.native #svVideo, #svCam.native #svGuide, #svCam.native #svModeBtn, #svCam.native #svShutter, #svCam.native #svCamErr { display: none; }
+  .sv-big { flex: 1; max-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 18px; border: 2px solid #fff5; background: #1c2333; color: #fff; font-family: inherit; font-size: 22px; font-weight: 800; cursor: pointer; }
+  .sv-big.label { background: #e6007e; border-color: #e6007e; }
+  .sv-big:active { transform: scale(.98); }
+  .sv-big .ico { font-size: 40px; line-height: 1.1; }
+  .sv-big small { font-size: 14px; font-weight: 400; }
+  .sv-camsw { background: none; border: none; color: #fffc; font-family: inherit; font-size: 14px; text-decoration: underline; padding: 10px; cursor: pointer; }
   .sv-crop-stage polyline { fill: none; stroke: #ffd600; stroke-width: 6; stroke-linecap: round; }
   .sv-crop-rot { position: absolute; top: 12px; right: 12px; z-index: 2; }
   #svCrop { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; flex-direction: column; }
@@ -451,12 +460,18 @@
   <div class="sv-step" id="svCam">
     <video id="svVideo" playsinline muted autoplay></video>
     <div id="svFlash"></div>
+    <div id="svNative">
+      <button type="button" class="sv-big label" onclick="svFromFiles(true, true)"><span class="ico">📄</span>צלם לייבל<small>החזק את הטלפון לרוחב, קרוב ללייבל</small></button>
+      <button type="button" class="sv-big" onclick="svFromFiles(true, false)"><span class="ico">🚪</span>צלם דלת<small>תמונה רגילה, בלי חיתוך</small></button>
+      <button type="button" class="sv-camsw" onclick="svSetNative(false)">מצלמה בתוך האפליקציה</button>
+    </div>
     <div class="sv-top">
       <button type="button" class="sv-round" onclick="svExit()">✕</button>
       <div class="hint" id="svCamHint">צלם את הלייבל ואת הדלת</div>
       <button type="button" class="sv-round" id="svSessBtn" onclick="svShowChoice()" style="visibility:hidden"></button>
     </div>
     <div id="svGuide" hidden><span>🔄 החזק את הטלפון לרוחב<br>מלא את המסגרת בלייבל</span></div>
+    <button type="button" class="sv-camsw" id="svToNative" onclick="svSetNative(true)" style="position:absolute;bottom:166px;left:50%;transform:translateX(-50%);text-shadow:0 1px 3px #000">מצלמת הטלפון</button>
     <button type="button" class="sv-mode" id="svModeBtn" onclick="svToggleLabelAndHint()">📄 מצב לייבל</button>
     <div class="sv-camerr" id="svCamErr" hidden></div>
     <div id="svCrop" hidden>
@@ -3603,8 +3618,18 @@ function svSetStep(s) {
 function svExit() { if (svCropState) svCropDone('retake'); svStopCam(); goHome(); }
 
 // ── מצלמה ──
+// ברירת המחדל: מצלמת הטלפון עצמה (פוקוס, HDR ופלאש). אפשר לעבור למצלמה שבתוך האפליקציה
+var svNative = true;
+try { svNative = localStorage.getItem('sv_native_cam') !== '0'; } catch (e) {}
+function svSetNative(on) {
+  svNative = on;
+  try { localStorage.setItem('sv_native_cam', on ? '1' : '0'); } catch (e) {}
+  if (on) svStopCam();
+  svStartCam();
+}
 async function svStartCam() {
   svRenderCam();
+  if (svNative) { if (svCur && currentView === 'survey') svLoadCv().catch(() => {}); return; }
   if (svStream || currentView !== 'survey') return;
   const err = document.getElementById('svCamErr');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { svCamFail(); return; }
@@ -3668,11 +3693,12 @@ async function svShoot() {
   }
   cv.toBlob(b => { if (b) svTakePhoto(b, tilt); }, 'image/jpeg', 0.92);
 }
-async function svFromFiles(camera) {
+async function svFromFiles(camera, label) {
+  if (label == null) label = svLabelMode && !svNative;
   const files = await pickFiles(camera);
   for (const f of files) {
     if (!svCur || svCur.photos.length >= SV_MAX_PHOTOS) break;
-    try { await svTakePhoto(await shrinkImage(f, svLabelMode ? SV_LABEL_MAX : 1600, 0.9)); } catch (e) { alert(e.message); }
+    try { await svTakePhoto(await shrinkImage(f, label ? SV_LABEL_MAX : (camera ? 2000 : 1600), 0.9), null, label); } catch (e) { alert(e.message); }
   }
 }
 function svAddPhoto(blob) {
@@ -3703,7 +3729,7 @@ function svRenderCam() {
   const n = svCur.photos.length;
   svRenderMode();
   const ok = document.getElementById('svOkBtn'); ok.disabled = !n; ok.textContent = n ? 'אישור ✓ (' + n + ')' : 'אישור ✓';
-  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : (svLabelMode ? 'טלפון לרוחב · מלא את המסגרת' : 'צלם את הלייבל ואת הדלת');
+  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : (svLabelMode && !svNative ? 'טלפון לרוחב · מלא את המסגרת' : 'צלם את הלייבל ואת הדלת');
   const sb = document.getElementById('svSessBtn');
   sb.textContent = '🚪 ' + svDoors.length; sb.style.visibility = svDoors.length ? 'visible' : 'hidden';
 }
@@ -3734,15 +3760,17 @@ function svToggleLabel() {
   if (svLabelMode) svLoadCv().catch(() => {});
 }
 function svRenderMode() {
+  document.getElementById('svCam').classList.toggle('native', svNative);
   const b = document.getElementById('svModeBtn');
   b.classList.toggle('on', svLabelMode); b.textContent = svLabelMode ? '📄 מצב לייבל: פעיל' : '📄 מצב לייבל';
   document.getElementById('svGuide').hidden = !svLabelMode;
   window.removeEventListener('devicemotion', svOnMotion);
-  if (svLabelMode) window.addEventListener('devicemotion', svOnMotion); else svGrav = null;
+  if (svLabelMode && !svNative) window.addEventListener('devicemotion', svOnMotion); else svGrav = null;
 }
 function svToggleLabelAndHint() { svToggleLabel(); svRenderCam(); }
-async function svTakePhoto(blob, tilt) {
-  if (!svLabelMode) { svAddPhoto(blob); return; }
+async function svTakePhoto(blob, tilt, label) {
+  if (label == null) label = svLabelMode;
+  if (!label) { svAddPhoto(blob); return; }
   const out = await svCropFlow(blob, tilt);
   if (out) svAddPhoto(out);
 }
