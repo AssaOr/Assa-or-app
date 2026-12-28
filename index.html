@@ -367,6 +367,12 @@
   .sv-mode { position: absolute; top: calc(62px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: #0009; color: #fff; border: 1.5px solid #fff6; border-radius: 20px; padding: 7px 14px; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .sv-mode.on { background: #e6007e; border-color: #e6007e; }
   #svGuide { position: absolute; left: 7%; right: 7%; top: 24%; height: 34%; border: 3px dashed #fff9; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px #0004; }
+  /* האפליקציה נעולה לאורך: בצילום לייבל מחזיקים את הטלפון לרוחב, ולכן המסגרת גבוהה והכיתוב מסובב */
+  @media (orientation: portrait) { #svGuide { left: 50%; right: auto; top: calc(112px + env(safe-area-inset-top)); bottom: 196px; height: auto; aspect-ratio: 3 / 5; max-width: 88%; transform: translateX(-50%); } }
+  #svGuide span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; color: #fff; font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px #000; text-align: center; line-height: 1.5; }
+  @media (orientation: landscape) { #svGuide span { transform: translate(-50%, -50%); } }
+  .sv-crop-stage polyline { fill: none; stroke: #ffd600; stroke-width: 6; stroke-linecap: round; }
+  .sv-crop-rot { position: absolute; top: 12px; right: 12px; z-index: 2; }
   #svCrop { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; flex-direction: column; }
   #svCrop[hidden] { display: none; }
   .sv-crop-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; margin-top: env(safe-area-inset-top); }
@@ -450,11 +456,11 @@
       <div class="hint" id="svCamHint">צלם את הלייבל ואת הדלת</div>
       <button type="button" class="sv-round" id="svSessBtn" onclick="svShowChoice()" style="visibility:hidden"></button>
     </div>
-    <div id="svGuide" hidden></div>
+    <div id="svGuide" hidden><span>🔄 החזק את הטלפון לרוחב<br>מלא את המסגרת בלייבל</span></div>
     <button type="button" class="sv-mode" id="svModeBtn" onclick="svToggleLabelAndHint()">📄 מצב לייבל</button>
     <div class="sv-camerr" id="svCamErr" hidden></div>
     <div id="svCrop" hidden>
-      <div class="sv-crop-stage" id="svCropStage"><img id="svCropImg" alt=""><svg><polygon id="svCropPoly"/></svg><div class="sv-h"></div><div class="sv-h"></div><div class="sv-h"></div><div class="sv-h"></div></div>
+      <div class="sv-crop-stage" id="svCropStage"><img id="svCropImg" alt=""><svg><polygon id="svCropPoly"/><polyline id="svCropTop"/></svg><button type="button" class="sv-ghost sv-crop-rot" onclick="svCropRotate()">🔄 סובב</button><div class="sv-h"></div><div class="sv-h"></div><div class="sv-h"></div><div class="sv-h"></div></div>
       <div class="sv-crop-msg" id="svCropMsg"></div>
       <div class="sv-bar">
         <div class="side"><button type="button" class="sv-ghost" onclick="svCropDone('retake')">↺ שוב</button></div>
@@ -3619,23 +3625,54 @@ function svStopCam() {
   if (svStream) { svStream.getTracks().forEach(t => t.stop()); svStream = null; }
   const v = document.getElementById('svVideo'); if (v) v.srcObject = null;
 }
-function svShoot() {
+// תמונה במלוא הרזולוציה של המצלמה (לא פריים מהווידאו) — הספרות הדקות בלייבל נעלמות ברזולוציה של וידאו
+const SV_LABEL_MAX = 3200;
+async function svFullShot() {
+  const track = svStream && svStream.getVideoTracks()[0];
+  if (!track || !window.ImageCapture) return null;
+  try {
+    const blob = await Promise.race([new ImageCapture(track).takePhoto(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000))]);
+    return blob && blob.size ? await shrinkImage(blob, SV_LABEL_MAX, 0.93) : null;
+  } catch (e) { return null; }
+}
+// לאיזה צד הטלפון מוטה (חיישן הכובד): 1 = ראש הטלפון שמאלה, -1 = ימינה, 0 = זקוף, null = לא ידוע
+var svGrav = null;
+function svOnMotion(e) { const g = e.accelerationIncludingGravity; if (g && g.x != null && g.y != null) svGrav = [g.x, g.y]; }
+function svTilt() {
+  if (!svGrav) return null;
+  const [x, y] = svGrav, ax = Math.abs(x), ay = Math.abs(y);
+  if (Math.max(ax, ay) < 4) return null; // הטלפון שוכב
+  return ax > ay ? (x > 0 ? 1 : -1) : 0;
+}
+let svShooting = false;
+async function svShoot() {
   const v = document.getElementById('svVideo');
-  if (!v.videoWidth || !svCur) return;
+  if (!v.videoWidth || !svCur || svShooting) return;
   if (svCur.photos.length >= SV_MAX_PHOTOS) { alert('אפשר עד ' + SV_MAX_PHOTOS + ' תמונות לדלת'); return; }
-  const k = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight));
+  const label = svLabelMode, tilt = svTilt(), door = svCur;
+  const k = label ? 1 : Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight));
   const cv = document.createElement('canvas'); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
   cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
   const fl = document.getElementById('svFlash'); fl.style.transition = 'none'; fl.style.opacity = '.7';
   requestAnimationFrame(() => { fl.style.transition = 'opacity .25s'; fl.style.opacity = '0'; });
   if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
-  cv.toBlob(b => { if (b) svTakePhoto(b); }, 'image/jpeg', 0.92);
+  if (label) {
+    svShooting = true;
+    const hint = document.getElementById('svCamHint'); hint.textContent = 'מצלם… החזק יציב';
+    let full = null;
+    try { full = await svFullShot(); } finally { svShooting = false; svRenderCam(); }
+    const tr = svStream && svStream.getVideoTracks()[0];
+    if (tr && tr.readyState === 'ended') { svStopCam(); svStartCam(); }
+    if (svCur !== door) return;
+    if (full) { svTakePhoto(full, tilt); return; }
+  }
+  cv.toBlob(b => { if (b) svTakePhoto(b, tilt); }, 'image/jpeg', 0.92);
 }
 async function svFromFiles(camera) {
   const files = await pickFiles(camera);
   for (const f of files) {
     if (!svCur || svCur.photos.length >= SV_MAX_PHOTOS) break;
-    try { await svTakePhoto(await shrinkImage(f, 1600, 0.9)); } catch (e) { alert(e.message); }
+    try { await svTakePhoto(await shrinkImage(f, svLabelMode ? SV_LABEL_MAX : 1600, 0.9)); } catch (e) { alert(e.message); }
   }
 }
 function svAddPhoto(blob) {
@@ -3666,7 +3703,7 @@ function svRenderCam() {
   const n = svCur.photos.length;
   svRenderMode();
   const ok = document.getElementById('svOkBtn'); ok.disabled = !n; ok.textContent = n ? 'אישור ✓ (' + n + ')' : 'אישור ✓';
-  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : (svLabelMode ? 'כוון את הלייבל למסגרת וצלם' : 'צלם את הלייבל ואת הדלת');
+  document.getElementById('svCamHint').textContent = n ? n + ' תמונות · עוד, או אישור' : (svLabelMode ? 'טלפון לרוחב · מלא את המסגרת' : 'צלם את הלייבל ואת הדלת');
   const sb = document.getElementById('svSessBtn');
   sb.textContent = '🚪 ' + svDoors.length; sb.style.visibility = svDoors.length ? 'visible' : 'hidden';
 }
@@ -3700,21 +3737,23 @@ function svRenderMode() {
   const b = document.getElementById('svModeBtn');
   b.classList.toggle('on', svLabelMode); b.textContent = svLabelMode ? '📄 מצב לייבל: פעיל' : '📄 מצב לייבל';
   document.getElementById('svGuide').hidden = !svLabelMode;
+  window.removeEventListener('devicemotion', svOnMotion);
+  if (svLabelMode) window.addEventListener('devicemotion', svOnMotion); else svGrav = null;
 }
 function svToggleLabelAndHint() { svToggleLabel(); svRenderCam(); }
-async function svTakePhoto(blob) {
+async function svTakePhoto(blob, tilt) {
   if (!svLabelMode) { svAddPhoto(blob); return; }
-  const out = await svCropFlow(blob);
+  const out = await svCropFlow(blob, tilt);
   if (out) svAddPhoto(out);
 }
 
 let svCropState = null;
 function svLoadImg(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('תמונה לא נטענה')); i.src = url; }); }
-async function svCropFlow(blob) {
+async function svCropFlow(blob, tilt) {
   const url = URL.createObjectURL(blob);
   let img; try { img = await svLoadImg(url); } catch (e) { URL.revokeObjectURL(url); return blob; }
   const W = img.naturalWidth, H = img.naturalHeight, m = 0.1;
-  const st = svCropState = { blob, url, img, W, H, quad: [[W*m, H*m], [W*(1-m), H*m], [W*(1-m), H*(1-m)], [W*m, H*(1-m)]] };
+  const st = svCropState = { blob, url, img, W, H, tilt: H > W ? tilt : 0, rot: null, quad: [[W*m, H*m], [W*(1-m), H*m], [W*(1-m), H*(1-m)], [W*m, H*(1-m)]] };
   const box = document.getElementById('svCrop'); box.hidden = false;
   document.getElementById('svCropImg').src = url;
   const msg = document.getElementById('svCropMsg'); msg.textContent = 'מאתר את גבולות הלייבל…';
@@ -3724,7 +3763,7 @@ async function svCropFlow(blob) {
     const { cv } = await Promise.race([svLoadCv(), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 15000))]);
     if (svCropState !== st) return result;
     const q = svDetectQuad(cv, img);
-    if (q) { st.quad = q; msg.textContent = 'זוהה ✓ · אפשר לתקן בגרירת הפינות'; }
+    if (q) { st.quad = q; msg.textContent = 'זוהה ✓ · הקו הצהוב = הצד העליון של הלייבל'; }
     else msg.textContent = 'לא זוהו גבולות · גרור את 4 הפינות לפינות הלייבל';
   } catch (e) { if (svCropState === st) msg.textContent = 'גרור את 4 הפינות לפינות הלייבל'; }
   if (svCropState === st) svCropRender();
@@ -3742,8 +3781,20 @@ function svCropRender() {
   Object.assign(im.style, { left: f.x + 'px', top: f.y + 'px', width: st.W*f.k + 'px', height: st.H*f.k + 'px' });
   const pts = st.quad.map(([x, y]) => [f.x + x*f.k, f.y + y*f.k]);
   document.getElementById('svCropPoly').setAttribute('points', pts.map(p => p.join(',')).join(' '));
+  const t = svCropTurn(st); // הקו הצהוב = הצד העליון של הלייבל
+  document.getElementById('svCropTop').setAttribute('points', [pts[t], pts[(t + 1) % 4]].map(p => p.join(',')).join(' '));
   document.querySelectorAll('#svCropStage .sv-h').forEach((h, i) => { h.style.left = pts[i][0] + 'px'; h.style.top = pts[i][1] + 'px'; });
 }
+// איזו פינה (0–3, עם כיוון השעון) היא השמאלית-עליונה של הלייבל: בחירה ידנית ← הטיית הטלפון ← לייבל עומד נחשב מסובב
+function svCropTurn(st) {
+  if (st.rot != null) return st.rot;
+  if (st.tilt === 1) return 1;
+  if (st.tilt === -1) return 3;
+  if (st.tilt === 0) return 0;
+  const d = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]), [a, b, c, e] = st.quad;
+  return st.H > st.W && d(a, e) + d(b, c) > 1.15 * (d(a, b) + d(e, c)) ? 1 : 0;
+}
+function svCropRotate() { const st = svCropState; if (!st) return; st.rot = (svCropTurn(st) + 1) % 4; svCropRender(); }
 function svCropBind() {
   if (svCropBind.done) return; svCropBind.done = true;
   const stage = document.getElementById('svCropStage');
@@ -3765,12 +3816,13 @@ function svCropBind() {
 async function svCropDone(how) {
   const st = svCropState; if (!st) return;
   let out = null;
-  if (how === 'orig') out = st.blob;
+  const turn = svCropTurn(st);
+  if (how === 'orig') { try { out = await svWarpEnhance(st.img, svTurnQuad([[0, 0], [st.W, 0], [st.W, st.H], [0, st.H]], turn), true); } catch (e) { out = st.blob; } }
   else if (how === 'ok') {
     const ok = document.getElementById('svCropOk'); ok.disabled = true;
     document.getElementById('svCropMsg').textContent = 'מעבד…';
     await new Promise(r => setTimeout(r, 30));
-    try { out = await svWarpEnhance(st.img, st.quad); } catch (e) { out = st.blob; }
+    try { out = await svWarpEnhance(st.img, svTurnQuad(st.quad, turn)); } catch (e) { out = st.blob; }
     ok.disabled = false;
   }
   svCropState = null;
@@ -3828,12 +3880,13 @@ function svSolveH(from, to) {
   }
   return A.map((row, i) => row[8] / row[i]);
 }
-async function svWarpEnhance(img, quad) {
+function svTurnQuad(q, t) { return q.slice(t).concat(q.slice(0, t)); }
+async function svWarpEnhance(img, quad, plain) {
   const dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
   const [tl, tr, br, bl] = quad;
   let w = Math.max(dist(tl, tr), dist(bl, br)), h = Math.max(dist(tl, bl), dist(tr, br));
   if (w < 20 || h < 20) throw new Error('small');
-  const s = Math.max(1000, Math.min(1600, Math.max(w, h))) / Math.max(w, h);
+  const s = Math.max(1000, Math.min(2000, Math.max(w, h))) / Math.max(w, h);
   w = Math.round(w*s); h = Math.round(h*s);
   const H = svSolveH([[0, 0], [w, 0], [w, h], [0, h]], quad);
   const sc = document.createElement('canvas'); sc.width = img.naturalWidth; sc.height = img.naturalHeight;
@@ -3850,6 +3903,7 @@ async function svWarpEnhance(img, quad) {
       O[o+3] = 255;
     }
   }
+  if (plain) { octx.putImageData(od, 0, 0); return new Promise((res, rej) => oc.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/jpeg', 0.9)); }
   // מתיחת ניגודיות (1%–99% מהבהירות) וחידוד קל
   const hist = new Uint32Array(256), n = w*h;
   for (let i = 0; i < n*4; i += 4) hist[(O[i]*77 + O[i+1]*150 + O[i+2]*29) >> 8]++;
